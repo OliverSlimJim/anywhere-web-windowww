@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+
+import { classify } from "@/lib/browser-routing";
+import { isAllowedTarget, isBlockedHost } from "@/lib/proxy-guard";
+import { rewriteCss, rewriteHtml } from "@/lib/proxy-rewrite";
+import { fromProxyPath, resolveInput, toProxyUrl } from "@/lib/proxy-url";
+
+describe("proxy addresses", () => {
+  it("round-trips a URL without showing the site name in plain text", () => {
+    const p = toProxyUrl("https://example.com/a/b?x=1");
+    expect(p.startsWith("/api/public/p/")).toBe(true);
+    expect(p).not.toContain("example.com");
+    expect(fromProxyPath(p.split("?")[0], "?x=1")).toBe("https://example.com/a/b?x=1");
+  });
+});
+
+describe("address bar input", () => {
+  it("sends plain words to Brave Search by default", () => {
+    expect(resolveInput("cute cats")).toBe("https://search.brave.com/search?q=cute%20cats");
+  });
+  it("sends plain words to Bing when chosen", () => {
+    expect(resolveInput("cute cats", "bing")).toBe("https://www.bing.com/search?q=cute%20cats");
+  });
+  it("treats a bare domain as a website", () => {
+    expect(resolveInput("soundcloud.com")).toBe("https://soundcloud.com/");
+  });
+});
+
+describe("blocked targets", () => {
+  it("refuses private and local addresses", () => {
+    for (const h of ["localhost", "127.0.0.1", "10.0.0.5", "192.168.1.1", "169.254.169.254", "[::1]", "intranet"]) {
+      expect(isBlockedHost(h)).toBe(true);
+    }
+  });
+  it("allows public sites but not itself", () => {
+    expect(isAllowedTarget(new URL("https://example.com"), "mysite.app")).toBe(true);
+    expect(isAllowedTarget(new URL("https://mysite.app/x"), "mysite.app")).toBe(false);
+    expect(isAllowedTarget(new URL("ftp://example.com"), "mysite.app")).toBe(false);
+  });
+});
+
+describe("page rewriting", () => {
+  const html = rewriteHtml(
+    `<head><base href="https://cdn.test/"><meta http-equiv="Content-Security-Policy" content="x"></head>
+     <a href="/page" target="_blank">x</a><img src="pic.png"><script src="a.js" integrity="abc"></script>`,
+    "https://site.test/dir/",
+    "<!--inject-->",
+  );
+  it("sends links and files through the proxy and drops blockers", () => {
+    expect(html).toContain(`href="${toProxyUrl("https://cdn.test/page")}"`);
+    expect(html).toContain(`src="${toProxyUrl("https://cdn.test/pic.png")}"`);
+    expect(html).not.toContain("integrity");
+    expect(html).not.toContain("Content-Security-Policy");
+    expect(html).toContain('target="_self"');
+    expect(html).toContain("<!--inject-->");
+  });
+  it("rewrites CSS urls", () => {
+    expect(rewriteCss("a{background:url(/x.png)}", "https://site.test/")).toContain(
+      toProxyUrl("https://site.test/x.png"),
+    );
+  });
+});
+
+describe("YouTube and SoundCloud links", () => {
+  it("opens the built-in player for a YouTube video", () => {
+    expect(classify("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toEqual({ kind: "yt-video", id: "dQw4w9WgXcQ" });
+    expect(classify("https://youtu.be/dQw4w9WgXcQ")).toEqual({ kind: "yt-video", id: "dQw4w9WgXcQ" });
+  });
+  it("opens the built-in player for a SoundCloud track but a normal page for a profile tab", () => {
+    expect(classify("https://soundcloud.com/artist/song").kind).toBe("sc-track");
+    expect(classify("https://soundcloud.com/artist/sets").kind).toBe("page");
+  });
+});
