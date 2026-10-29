@@ -123,7 +123,7 @@ export async function handleProxy(request: Request): Promise<Response> {
   const cookie = upstreamCookies(request, prefix);
   if (cookie) headers.set("cookie", cookie);
 
-  let body: ArrayBuffer | undefined;
+  let body: ArrayBuffer | null = null;
   if (method !== "GET" && method !== "HEAD") {
     body = await request.arrayBuffer();
     const ct = request.headers.get("content-type");

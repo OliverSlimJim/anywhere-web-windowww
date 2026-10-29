@@ -10,7 +10,7 @@ describe("proxy addresses", () => {
     const p = toProxyUrl("https://example.com/a/b?x=1");
     expect(p.startsWith("/api/public/p/")).toBe(true);
     expect(p).not.toContain("example.com");
-    expect(fromProxyPath(p.split("?")[0], "?x=1")).toBe("https://example.com/a/b?x=1");
+    expect(fromProxyPath(p.split("?")[0] ?? "", "?x=1")).toBe("https://example.com/a/b?x=1");
   });
 });
 
