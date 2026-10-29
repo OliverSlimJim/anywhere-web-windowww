@@ -45,7 +45,7 @@ export function Browser() {
   stackRef.current = stack;
   idxRef.current = idx;
 
-  const current = stack[idx];
+  const current = stack[idx] ?? HOME_ENTRY;
   const view = classify(current);
 
   useEffect(() => {
@@ -91,7 +91,7 @@ export function Browser() {
     const next = idx + delta;
     if (next < 0 || next >= stack.length) return;
     setIdx(next);
-    openFrame(stack[next]);
+    openFrame(stack[next] ?? HOME_ENTRY);
   };
 
   const reload = () => {
@@ -116,7 +116,7 @@ export function Browser() {
       }
       setTitle(d.title || host);
 
-      const cur = stackRef.current[idxRef.current];
+      const cur = stackRef.current[idxRef.current] ?? HOME_ENTRY;
       const forced = cur.startsWith(FORCE_PREFIX);
       const curUrl = entryUrl(cur);
       const wrapEntry = (u: string) => (forced ? FORCE_PREFIX + u : u);

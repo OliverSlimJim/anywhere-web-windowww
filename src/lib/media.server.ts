@@ -1,10 +1,6 @@
 // Server-side lookups for the YouTube and SoundCloud players.
 // They return plain stream addresses; the browser plays them through the proxy.
 
-export type MediaResult =
-  | { ok: true; id: string; title: string; author: string; duration: string; thumb: string; url: string }
-  | never;
-
 export interface TrackSummary {
   id: string;
   title: string;
@@ -96,13 +92,14 @@ async function scClientId(force = false): Promise<string> {
   if (!force && scClient && Date.now() - scClient.at < 6 * 3600_000) return scClient.id;
   const home = await (await fetch("https://soundcloud.com/", { signal: AbortSignal.timeout(12_000) })).text();
   const scripts = [...home.matchAll(/<script[^>]+src="(https:\/\/a-v2\.sndcdn\.com\/assets\/[^"]+\.js)"/g)]
-    .map((m) => m[1])
+    .map((m) => m[1] ?? "")
+    .filter(Boolean)
     .reverse();
   for (const src of scripts) {
     try {
       const js = await (await fetch(src, { signal: AbortSignal.timeout(10_000) })).text();
       const found = /client_id\s*[:=]\s*"([a-zA-Z0-9]{32})"/.exec(js);
-      if (found) {
+      if (found?.[1]) {
         scClient = { id: found[1], at: Date.now() };
         return found[1];
       }

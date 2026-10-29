@@ -61,7 +61,7 @@ export function classify(entry: string): View {
   if (host === "soundcloud.com") {
     if (segs.length === 0) return { kind: "sc-home", q: "" };
     if (segs[0] === "search") return { kind: "sc-home", q: u.searchParams.get("q") ?? "" };
-    if (segs.length === 2 && !SC_RESERVED.has(segs[0]) && !SC_USER_TABS.has(segs[1])) {
+    if (segs.length === 2 && !SC_RESERVED.has(segs[0] ?? "") && !SC_USER_TABS.has(segs[1] ?? "")) {
       return { kind: "sc-track", url: `https://soundcloud.com/${segs[0]}/${segs[1]}` };
     }
   }
