@@ -31,8 +31,8 @@ function limited(ip: string): boolean {
 function rootDomain(host: string): string {
   const parts = host.split(".");
   if (parts.length <= 2) return host;
-  const tld = parts[parts.length - 1];
-  const sld = parts[parts.length - 2];
+  const tld = parts[parts.length - 1] ?? "";
+  const sld = parts[parts.length - 2] ?? "";
   return sld.length <= 3 && tld.length === 2 ? parts.slice(-3).join(".") : parts.slice(-2).join(".");
 }
 
@@ -51,7 +51,7 @@ function upstreamCookies(request: Request, prefix: string): string {
 }
 
 function mapSetCookie(sc: string, prefix: string, secure: boolean): string | null {
-  const [pair, ...attrs] = sc.split(/;\s*/);
+  const [pair = "", ...attrs] = sc.split(/;\s*/);
   const eq = pair.indexOf("=");
   if (eq < 1) return null;
   let out = `${prefix}${pair.slice(0, eq)}=${pair.slice(eq + 1)}; Path=/; SameSite=Lax`;
