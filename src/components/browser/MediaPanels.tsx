@@ -32,7 +32,7 @@ function SearchBox({
     if (q.trim()) onSearch(q.trim());
   };
   return (
-    <form onSubmit={submit} className="address-field h-11 w-full max-w-2xl font-sans text-sm">
+    <form onSubmit={submit} className="address-field h-11 w-full max-w-2xl flex-none font-sans text-sm">
       <Search className="h-4 w-4 text-muted-foreground" />
       <input
         value={q}

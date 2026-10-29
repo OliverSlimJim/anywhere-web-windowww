@@ -215,7 +215,7 @@ export function Browser() {
               </h1>
               <p className="mt-2 text-muted-foreground">Search or open any website, right here.</p>
             </div>
-            <form onSubmit={submit} className="address-field h-12 w-full max-w-xl font-sans text-base">
+            <form onSubmit={submit} className="address-field h-12 w-full max-w-xl flex-none font-sans text-base">
               <Search className="h-4 w-4 text-muted-foreground" />
               <input
                 autoFocus
