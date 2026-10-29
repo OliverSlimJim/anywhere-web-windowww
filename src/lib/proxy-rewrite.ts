@@ -1,0 +1,137 @@
+// Pure text rewriting used by the proxy. Works anywhere (no runtime-specific APIs).
+import { toProxyUrl } from "./proxy-url";
+
+const SKIP = /^(data|blob|javascript|mailto|tel|about|sms|magnet|file):/i;
+
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&amp;/gi, "&")
+    .replace(/&#0*38;/g, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;/g, "'");
+}
+
+/** Resolve `raw` against `base` and point it at the proxy. Leaves non-http(s) values alone. */
+export function rewriteUrl(raw: string, base: string, forHtml = false): string {
+  const v = decodeEntities(raw.trim());
+  if (!v || v.startsWith("#") || SKIP.test(v)) return raw;
+  try {
+    const u = new URL(v, base);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return raw;
+    const out = toProxyUrl(u.href);
+    return forHtml ? out.replace(/&/g, "&amp;") : out;
+  } catch {
+    return raw;
+  }
+}
+
+export function rewriteSrcset(value: string, base: string): string {
+  return decodeEntities(value)
+    .split(/,\s+/)
+    .map((part) => {
+      const bits = part.trim().split(/\s+/);
+      if (!bits[0]) return part;
+      bits[0] = rewriteUrl(bits[0], base, true);
+      return bits.join(" ");
+    })
+    .join(", ");
+}
+
+export function rewriteCss(css: string, base: string): string {
+  return css
+    .replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (_m, q: string, u: string) => {
+      return `url(${q}${rewriteUrl(u, base)}${q})`;
+    })
+    .replace(/@import\s+(['"])([^'"]+)\1/gi, (_m, q: string, u: string) => {
+      return `@import ${q}${rewriteUrl(u, base)}${q}`;
+    });
+}
+
+export function rewriteM3u8(text: string, base: string): string {
+  return text
+    .split("\n")
+    .map((line) => {
+      const s = line.trim();
+      if (!s) return line;
+      if (s.startsWith("#")) {
+        return line.replace(/URI="([^"]+)"/g, (_m, u: string) => `URI="${rewriteUrl(u, base)}"`);
+      }
+      return rewriteUrl(s, base);
+    })
+    .join("\n");
+}
+
+const URL_ATTRS = new Set(["href", "src", "action", "poster", "formaction", "data"]);
+const TAG_RE = /<(a|link|area|img|script|iframe|frame|source|video|audio|track|embed|input|form|object|base|meta)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
+const ATTR_RE = /([^\s=\/"'<>]+)(\s*=\s*)("[^"]*"|'[^']*'|[^\s"'>]+)/g;
+
+function rewriteAttrs(tag: string, attrs: string, base: string): string {
+  return attrs.replace(ATTR_RE, (m: string, name: string, eq: string, val: string) => {
+    const n = name.toLowerCase();
+    let quote = "";
+    let v = val;
+    if (val[0] === '"' || val[0] === "'") {
+      quote = val[0];
+      v = val.slice(1, -1);
+    }
+    const q = quote || '"';
+    const out = (x: string) => `${name}${eq}${q}${x}${q}`;
+
+    if (n === "integrity" || n === "nonce") return "";
+    if (n === "target") return /^_(blank|top|parent)$/i.test(v) ? `${name}${eq}"_self"` : m;
+    if (URL_ATTRS.has(n)) {
+      if (n === "data" && tag !== "object") return m;
+      return out(rewriteUrl(v, base, true));
+    }
+    if (n === "srcset") return out(rewriteSrcset(v, base));
+    if (n === "style") {
+      const css = rewriteCss(decodeEntities(v), base);
+      return out(css.replace(new RegExp(q, "g"), q === '"' ? "&quot;" : "&#39;"));
+    }
+    return m;
+  });
+}
+
+function injectAfterHead(html: string, inject: string): string {
+  const spots = [/<head(\s[^>]*)?>/i, /<html(\s[^>]*)?>/i, /<!doctype[^>]*>/i];
+  for (const re of spots) {
+    if (re.test(html)) return html.replace(re, (m) => m + inject);
+  }
+  return inject + html;
+}
+
+/** Rewrites every link/asset reference in an HTML document so it loads through the proxy. */
+export function rewriteHtml(html: string, pageUrl: string, inject: string): string {
+  let base = pageUrl;
+  let out = html.replace(TAG_RE, (m: string, rawTag: string, attrs: string) => {
+    const tag = rawTag.toLowerCase();
+    if (tag === "base") {
+      const href = /href\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attrs);
+      const value = href ? (href[2] ?? href[3] ?? href[4]) : null;
+      if (value) {
+        try {
+          base = new URL(decodeEntities(value), pageUrl).href;
+        } catch {
+          /* ignore bad base */
+        }
+      }
+      return "";
+    }
+    if (tag === "meta") {
+      if (/http-equiv\s*=\s*["']?content-security-policy/i.test(attrs)) return "";
+      if (/http-equiv\s*=\s*["']?refresh/i.test(attrs)) {
+        return `<${rawTag}${attrs.replace(
+          /(url\s*=\s*)([^"';]+)/i,
+          (_x: string, p: string, u: string) => p + rewriteUrl(u, base, true),
+        )}>`;
+      }
+      return m;
+    }
+    return `<${rawTag}${rewriteAttrs(tag, attrs, base)}>`;
+  });
+  out = out.replace(
+    /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi,
+    (_m: string, open: string, css: string, close: string) => open + rewriteCss(css, base) + close,
+  );
+  return injectAfterHead(out, inject);
+}
