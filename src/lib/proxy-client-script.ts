@@ -1,6 +1,7 @@
 // Small script injected into every proxied HTML page. It keeps scripted
-// requests, navigation and history flowing through the proxy and tells the
-// browser window around it which page it is showing.
+// requests, navigation and history flowing through the proxy, makes the page
+// believe it is on its real address, and tells the browser window around it
+// which page it is showing.
 const SOURCE = `(function(){
   if (window.__px) return; window.__px = 1;
   var P = '/api/public/p/';
@@ -11,12 +12,16 @@ const SOURCE = `(function(){
   function dec(s){ s = s.replace(/-/g,'+').replace(/_/g,'/'); while (s.length % 4) s += '='; return atob(s); }
   function enc(s){ return btoa(s).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,''); }
   var ORIGIN; try { ORIGIN = dec(encOrigin); } catch (e) { return; }
-  function real(){ return ORIGIN + (slash < 0 ? '/' : m.slice(slash)) + location.search + location.hash; }
+  function realPath(){
+    var p = location.pathname.slice(P.length); var i = p.indexOf('/');
+    return i < 0 ? '/' : p.slice(i);
+  }
+  function real(){ return ORIGIN + realPath() + location.search + location.hash; }
   function wrap(u){
     try {
       if (u == null) return u;
       var s = String(u);
-      if (!s || s.charAt(0) === '#' || /^(data|blob|javascript|mailto|tel|about):/i.test(s)) return u;
+      if (!s || s.charAt(0) === '#' || /^(data|blob|javascript|mailto|tel|about|sms):/i.test(s)) return u;
       if (s.indexOf(P) === 0 || s.indexOf(location.origin + P) === 0) return u;
       var a = new URL(s, real());
       if (a.protocol !== 'http:' && a.protocol !== 'https:') return u;
@@ -24,6 +29,46 @@ const SOURCE = `(function(){
       return P + enc(a.origin) + a.pathname + a.search + a.hash;
     } catch (e) { return u; }
   }
+  try { window.__pxO = ORIGIN; } catch (e) {}
+
+  // ---- stand-in for window.location that reports the real address ----
+  function here(){ return location.pathname + location.search + location.hash; }
+  function mkLoc(ignoreSame){
+    function nav(u, rep){
+      var w = wrap(String(u));
+      if (ignoreSame && w === here()) return;
+      if (rep) location.replace(w); else location.assign(w);
+    }
+    var L = {};
+    ['href','protocol','host','hostname','port','pathname','search','hash','origin'].forEach(function(k){
+      Object.defineProperty(L, k, { enumerable: true,
+        get: function(){ return new URL(real())[k]; },
+        set: function(v){
+          if (k === 'href') return nav(v);
+          if (k === 'origin') return;
+          if (k === 'hash') { location.hash = v; return; }
+          var u = new URL(real()); u[k] = v; nav(u.href);
+        }
+      });
+    });
+    L.assign = function(u){ nav(u); };
+    L.replace = function(u){ nav(u, 1); };
+    L.reload = function(){ location.reload(); };
+    L.toString = function(){ return real(); };
+    L.valueOf = function(){ return L; };
+    L.ancestorOrigins = { length: 0, item: function(){ return null; }, contains: function(){ return false; } };
+    return { L: L, nav: nav };
+  }
+  var LOC = mkLoc(false), TOP = mkLoc(true);
+  [window, document].forEach(function(o){
+    try { Object.defineProperty(o, '__pxL', { configurable: false, get: function(){ return LOC.L; }, set: function(v){ LOC.nav(v); } }); } catch (e) {}
+  });
+  try { Object.defineProperty(window, '__pxT', { configurable: false, get: function(){ return TOP.L; }, set: function(v){ TOP.nav(v); } }); } catch (e) {}
+  try { Object.defineProperty(document, 'URL', { configurable: true, get: real }); } catch (e) {}
+  try { Object.defineProperty(document, 'documentURI', { configurable: true, get: real }); } catch (e) {}
+  try { Object.defineProperty(window, 'origin', { configurable: true, get: function(){ return ORIGIN; } }); } catch (e) {}
+
+  // ---- requests made by scripts ----
   var of = window.fetch;
   if (of) window.fetch = function(i, o){
     try {
@@ -34,16 +79,30 @@ const SOURCE = `(function(){
   };
   var ox = XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open = function(){ arguments[1] = wrap(arguments[1]); return ox.apply(this, arguments); };
+  try {
+    var sb = navigator.sendBeacon;
+    if (sb) navigator.sendBeacon = function(u, d){ return sb.call(navigator, wrap(u), d); };
+  } catch (e) {}
+  ['Worker','SharedWorker','EventSource'].forEach(function(n){
+    var O = window[n]; if (!O) return;
+    var W = function(u, o){ return new O(wrap(u), o); };
+    W.prototype = O.prototype;
+    try { window[n] = W; } catch (e) {}
+  });
   var oo = window.open;
-  window.open = function(u, t, f){ return oo.call(window, u ? wrap(u) : u, '_self', f); };
+  window.open = function(u, t, f){ if (u) location.assign(wrap(u)); return window; };
+
+  // ---- attributes set by scripts ----
   var sa = Element.prototype.setAttribute;
   Element.prototype.setAttribute = function(n, v){
     var l = String(n).toLowerCase();
-    if (l === 'src' || l === 'href' || l === 'action' || l === 'poster') v = wrap(v);
+    if (l === 'src' || l === 'href' || l === 'action' || l === 'poster' || l === 'formaction') v = wrap(v);
+    else if (l === 'target' && /^_(blank|top|parent)$/i.test(String(v))) v = '_self';
     return sa.call(this, n, v);
   };
   [[HTMLImageElement,'src'],[HTMLScriptElement,'src'],[HTMLIFrameElement,'src'],[HTMLMediaElement,'src'],
-   [HTMLSourceElement,'src'],[HTMLLinkElement,'href'],[HTMLAnchorElement,'href'],[HTMLFormElement,'action']]
+   [HTMLSourceElement,'src'],[HTMLLinkElement,'href'],[HTMLAnchorElement,'href'],[HTMLFormElement,'action'],
+   [HTMLVideoElement,'poster'],[HTMLEmbedElement,'src'],[HTMLTrackElement,'src']]
   .forEach(function(p){
     try {
       var d = Object.getOwnPropertyDescriptor(p[0].prototype, p[1]);
@@ -54,6 +113,71 @@ const SOURCE = `(function(){
       });
     } catch (e) {}
   });
+  [HTMLAnchorElement, HTMLFormElement].forEach(function(C){
+    try {
+      var d = Object.getOwnPropertyDescriptor(C.prototype, 'target');
+      if (!d || !d.set) return;
+      Object.defineProperty(C.prototype, 'target', {
+        get: d.get, enumerable: d.enumerable, configurable: true,
+        set: function(v){ d.set.call(this, /^_(blank|top|parent)$/i.test(String(v)) ? '_self' : v); }
+      });
+    } catch (e) {}
+  });
+
+  // Fix elements added with innerHTML and similar, which skip the hooks above.
+  function fixEl(el){
+    if (!el || el.nodeType !== 1) return;
+    ['src','href','action','poster'].forEach(function(a){
+      var v = el.getAttribute(a);
+      if (v) { var w = wrap(v); if (w !== v) sa.call(el, a, w); }
+    });
+    var t = el.getAttribute('target');
+    if (t && /^_(blank|top|parent)$/i.test(t)) sa.call(el, 'target', '_self');
+  }
+  try {
+    new MutationObserver(function(list){
+      for (var i = 0; i < list.length; i++) {
+        var added = list[i].addedNodes;
+        for (var j = 0; j < added.length; j++) {
+          var n = added[j];
+          if (n.nodeType !== 1) continue;
+          fixEl(n);
+          if (n.querySelectorAll) {
+            var kids = n.querySelectorAll('[src],[href],[action],[poster],[target]');
+            for (var k = 0; k < kids.length; k++) fixEl(kids[k]);
+          }
+        }
+      }
+    }).observe(document, { childList: true, subtree: true });
+  } catch (e) {}
+
+  // Last-moment fix for clicked links and submitted forms.
+  window.addEventListener('click', function(e){
+    var a = e.target && e.target.closest ? e.target.closest('a[href],area[href]') : null;
+    if (a) fixEl(a);
+  }, true);
+  window.addEventListener('submit', function(e){ if (e.target) fixEl(e.target); }, true);
+
+  // ---- messages between frames ----
+  var opm = window.postMessage;
+  window.postMessage = function(msg, t, x){
+    if (typeof t === 'string' && t !== '*' && t !== '/') t = '*';
+    else if (t && typeof t === 'object' && t.targetOrigin) t.targetOrigin = '*';
+    return opm.call(window, msg, t, x);
+  };
+  try {
+    var md = Object.getOwnPropertyDescriptor(MessageEvent.prototype, 'origin');
+    if (md && md.get) Object.defineProperty(MessageEvent.prototype, 'origin', { configurable: true,
+      get: function(){
+        var o = md.get.call(this);
+        if (o !== location.origin) return o;
+        try { var s = this.source; if (s && s.__pxO) return s.__pxO; } catch (e) {}
+        return ORIGIN;
+      }
+    });
+  } catch (e) {}
+
+  // ---- history + reporting back to the browser window ----
   function notify(){
     try { parent.postMessage({ __px: 1, url: real(), title: document.title }, location.origin); } catch (e) {}
   }
@@ -66,11 +190,12 @@ const SOURCE = `(function(){
       return r;
     };
   });
+  addEventListener('DOMContentLoaded', notify);
   addEventListener('load', notify);
   addEventListener('popstate', notify);
   addEventListener('hashchange', notify);
   var last = '';
-  setInterval(function(){ var k = real() + '|' + document.title; if (k !== last) { last = k; notify(); } }, 1200);
+  setInterval(function(){ var k = real() + '|' + document.title; if (k !== last) { last = k; notify(); } }, 1000);
   try {
     if (navigator.serviceWorker) navigator.serviceWorker.register = function(){ return Promise.reject(new Error('disabled')); };
   } catch (e) {}
