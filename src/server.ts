@@ -44,9 +44,36 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+const PROXY_PREFIX = "/api/public/p/";
+
+// A proxied page sometimes asks for "/something" in a way the proxy couldn't
+// rewrite, which would land on this site instead of the real one. The referer
+// tells us which site it meant, so send the request there through the proxy.
+function strayProxyRequest(request: Request): Response | null {
+  const ref = request.headers.get("referer");
+  if (!ref || !ref.includes(PROXY_PREFIX)) return null;
+  try {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith(PROXY_PREFIX)) return null;
+    const r = new URL(ref);
+    if (r.host !== url.host || !r.pathname.startsWith(PROXY_PREFIX)) return null;
+    const rest = r.pathname.slice(PROXY_PREFIX.length);
+    const enc = rest.split("/")[0];
+    if (!enc) return null;
+    return new Response(null, {
+      status: 307,
+      headers: { location: PROXY_PREFIX + enc + url.pathname + url.search, "cache-control": "no-store" },
+    });
+  } catch {
+    return null;
+  }
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const stray = strayProxyRequest(request);
+      if (stray) return stray;
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
