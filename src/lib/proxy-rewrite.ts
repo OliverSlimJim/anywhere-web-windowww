@@ -152,7 +152,7 @@ export function rewriteJs(js: string): string {
   if (!js.includes("location")) return js;
   return js
     .replace(WIN_LOC_RE, (_m, obj: string, dot: string) =>
-      obj === "top" || obj === "parent" ? `self${dot}__pxL` : `${obj}${dot}__pxL`,
+      obj === "top" || obj === "parent" ? `self${dot}__pxT` : `${obj}${dot}__pxL`,
     )
     .replace(WIN_LOC_KEY_RE, (_m, obj: string, q: string) => `${obj}[${q}__pxL${q}]`)
     .replace(BARE_LOC_PROP_RE, "__pxL")
@@ -190,4 +190,15 @@ function rewriteHandlerAttrs(html: string): string {
 export function rewritePage(html: string, pageUrl: string, inject: string): string {
   // Our own helper script is added last so it is never rewritten itself.
   return injectAfterHead(rewriteHandlerAttrs(rewriteInlineScripts(rewriteHtml(html, pageUrl, ""))), inject);
+}
+
+// Workers and pages we didn't prepare have no stand-in; fall back to the real one.
+const SHIM = "self.__pxL||(self.__pxL=self.location);self.__pxT||(self.__pxT=self.location);";
+
+/** Rewrite a script file served through the proxy. */
+export function rewriteScriptFile(js: string): string {
+  const out = rewriteJs(js);
+  if (out === js) return js;
+  const strict = /^(\s*(["'])use strict\2;?)/.exec(out);
+  return strict ? strict[1] + SHIM + out.slice(strict[1]!.length) : SHIM + out;
 }
