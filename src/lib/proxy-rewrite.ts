@@ -92,7 +92,7 @@ function rewriteAttrs(tag: string, attrs: string, base: string): string {
   });
 }
 
-function injectAfterHead(html: string, inject: string): string {
+export function injectAfterHead(html: string, inject: string): string {
   const spots = [/<head(\s[^>]*)?>/i, /<html(\s[^>]*)?>/i, /<!doctype[^>]*>/i];
   for (const re of spots) {
     if (re.test(html)) return html.replace(re, (m) => m + inject);
@@ -188,5 +188,6 @@ function rewriteHandlerAttrs(html: string): string {
 
 /** Full page rewrite: links, files, styles, inline scripts and event handlers. */
 export function rewritePage(html: string, pageUrl: string, inject: string): string {
-  return rewriteHandlerAttrs(rewriteInlineScripts(rewriteHtml(html, pageUrl, inject)));
+  // Our own helper script is added last so it is never rewritten itself.
+  return injectAfterHead(rewriteHandlerAttrs(rewriteInlineScripts(rewriteHtml(html, pageUrl, ""))), inject);
 }
