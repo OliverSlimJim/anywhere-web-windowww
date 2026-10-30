@@ -135,3 +135,58 @@ export function rewriteHtml(html: string, pageUrl: string, inject: string): stri
   );
   return injectAfterHead(out, inject);
 }
+
+// ---- script rewriting ----
+// Sites read `location` to decide what page they are on. Inside the proxy the
+// real address is hidden behind /api/public/p/..., so we point those reads at
+// `__pxL`, a stand-in that reports (and navigates to) the real address.
+const LOC_PROPS =
+  "href|pathname|search|hash|host|hostname|origin|protocol|port|assign|replace|reload|toString|ancestorOrigins";
+const WIN_LOC_RE = /(?<![\w$])(window|document|self|globalThis|top|parent)(\s*\.\s*)location(?![\w$])/g;
+const BARE_LOC_PROP_RE = new RegExp(`(?<![\\w$.'"\`])location(?=\\s*\\.\\s*(?:${LOC_PROPS})(?![\\w$]))`, "g");
+const BARE_LOC_ASSIGN_RE = /(?<![\w$.'"`])location(?=\s*=(?![=>]))/g;
+const WIN_LOC_KEY_RE = /(?<![\w$])(window|document|self|globalThis)\[(["'])location\2\]/g;
+
+/** Point `location` reads/writes in a script at the proxy's stand-in. */
+export function rewriteJs(js: string): string {
+  if (!js.includes("location")) return js;
+  return js
+    .replace(WIN_LOC_RE, (_m, obj: string, dot: string) =>
+      obj === "top" || obj === "parent" ? `self${dot}__pxL` : `${obj}${dot}__pxL`,
+    )
+    .replace(WIN_LOC_KEY_RE, (_m, obj: string, q: string) => `${obj}[${q}__pxL${q}]`)
+    .replace(BARE_LOC_PROP_RE, "__pxL")
+    .replace(BARE_LOC_ASSIGN_RE, "__pxL");
+}
+
+const JS_TYPES = /^\s*(|text\/javascript|application\/javascript|module|text\/ecmascript|application\/ecmascript)\s*$/i;
+
+function rewriteInlineScripts(html: string): string {
+  return html.replace(
+    /(<script\b([^>]*)>)([\s\S]*?)(<\/script>)/gi,
+    (m: string, open: string, attrs: string, body: string, close: string) => {
+      if (!body.trim()) return m;
+      const t = /\btype\s*=\s*["']?([^"'\s>]*)/i.exec(attrs);
+      if (t && !JS_TYPES.test(t[1] ?? "")) return m;
+      return open + rewriteJs(body) + close;
+    },
+  );
+}
+
+function rewriteHandlerAttrs(html: string): string {
+  // onclick="location.href='/x'" and friends
+  return html.replace(
+    /(\son[a-z]+\s*=\s*)("([^"]*)"|'([^']*)')/gi,
+    (m: string, pre: string, _v: string, dq?: string, sq?: string) => {
+      const code = dq ?? sq ?? "";
+      if (!code.includes("location")) return m;
+      const q = dq !== undefined ? '"' : "'";
+      return `${pre}${q}${rewriteJs(code)}${q}`;
+    },
+  );
+}
+
+/** Full page rewrite: links, files, styles, inline scripts and event handlers. */
+export function rewritePage(html: string, pageUrl: string, inject: string): string {
+  return rewriteHandlerAttrs(rewriteInlineScripts(rewriteHtml(html, pageUrl, inject)));
+}
