@@ -92,7 +92,7 @@ function rewriteAttrs(tag: string, attrs: string, base: string): string {
   });
 }
 
-function injectAfterHead(html: string, inject: string): string {
+export function injectAfterHead(html: string, inject: string): string {
   const spots = [/<head(\s[^>]*)?>/i, /<html(\s[^>]*)?>/i, /<!doctype[^>]*>/i];
   for (const re of spots) {
     if (re.test(html)) return html.replace(re, (m) => m + inject);
@@ -134,4 +134,71 @@ export function rewriteHtml(html: string, pageUrl: string, inject: string): stri
     (_m: string, open: string, css: string, close: string) => open + rewriteCss(css, base) + close,
   );
   return injectAfterHead(out, inject);
+}
+
+// ---- script rewriting ----
+// Sites read `location` to decide what page they are on. Inside the proxy the
+// real address is hidden behind /api/public/p/..., so we point those reads at
+// `__pxL`, a stand-in that reports (and navigates to) the real address.
+const LOC_PROPS =
+  "href|pathname|search|hash|host|hostname|origin|protocol|port|assign|replace|reload|toString|ancestorOrigins";
+const WIN_LOC_RE = /(?<![\w$])(window|document|self|globalThis|top|parent)(\s*\.\s*)location(?![\w$])/g;
+const BARE_LOC_PROP_RE = new RegExp(`(?<![\\w$.'"\`])location(?=\\s*\\.\\s*(?:${LOC_PROPS})(?![\\w$]))`, "g");
+const BARE_LOC_ASSIGN_RE = /(?<![\w$.'"`])location(?=\s*=(?![=>]))/g;
+const WIN_LOC_KEY_RE = /(?<![\w$])(window|document|self|globalThis)\[(["'])location\2\]/g;
+
+/** Point `location` reads/writes in a script at the proxy's stand-in. */
+export function rewriteJs(js: string): string {
+  if (!js.includes("location")) return js;
+  return js
+    .replace(WIN_LOC_RE, (_m, obj: string, dot: string) =>
+      obj === "top" || obj === "parent" ? `self${dot}__pxT` : `${obj}${dot}__pxL`,
+    )
+    .replace(WIN_LOC_KEY_RE, (_m, obj: string, q: string) => `${obj}[${q}__pxL${q}]`)
+    .replace(BARE_LOC_PROP_RE, "__pxL")
+    .replace(BARE_LOC_ASSIGN_RE, "__pxL");
+}
+
+const JS_TYPES = /^\s*(|text\/javascript|application\/javascript|module|text\/ecmascript|application\/ecmascript)\s*$/i;
+
+function rewriteInlineScripts(html: string): string {
+  return html.replace(
+    /(<script\b([^>]*)>)([\s\S]*?)(<\/script>)/gi,
+    (m: string, open: string, attrs: string, body: string, close: string) => {
+      if (!body.trim()) return m;
+      const t = /\btype\s*=\s*["']?([^"'\s>]*)/i.exec(attrs);
+      if (t && !JS_TYPES.test(t[1] ?? "")) return m;
+      return open + rewriteJs(body) + close;
+    },
+  );
+}
+
+function rewriteHandlerAttrs(html: string): string {
+  // onclick="location.href='/x'" and friends
+  return html.replace(
+    /(\son[a-z]+\s*=\s*)("([^"]*)"|'([^']*)')/gi,
+    (m: string, pre: string, _v: string, dq?: string, sq?: string) => {
+      const code = dq ?? sq ?? "";
+      if (!code.includes("location")) return m;
+      const q = dq !== undefined ? '"' : "'";
+      return `${pre}${q}${rewriteJs(code)}${q}`;
+    },
+  );
+}
+
+/** Full page rewrite: links, files, styles, inline scripts and event handlers. */
+export function rewritePage(html: string, pageUrl: string, inject: string): string {
+  // Our own helper script is added last so it is never rewritten itself.
+  return injectAfterHead(rewriteHandlerAttrs(rewriteInlineScripts(rewriteHtml(html, pageUrl, ""))), inject);
+}
+
+// Workers and pages we didn't prepare have no stand-in; fall back to the real one.
+const SHIM = "self.__pxL||(self.__pxL=self.location);self.__pxT||(self.__pxT=self.location);";
+
+/** Rewrite a script file served through the proxy. */
+export function rewriteScriptFile(js: string): string {
+  const out = rewriteJs(js);
+  if (out === js) return js;
+  const strict = /^(\s*(["'])use strict\2;?)/.exec(out);
+  return strict ? strict[1] + SHIM + out.slice(strict[1]!.length) : SHIM + out;
 }

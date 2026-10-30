@@ -148,6 +148,43 @@ export function Browser() {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
+  // Fallback for pages that never report back (error pages, plain files):
+  // read the title straight from the frame so the tab never sticks on "Loading…".
+  const onFrameLoad = () => {
+    setLoading(false);
+    pending.current = false;
+    let t = "";
+    try {
+      t = frameRef.current?.contentDocument?.title ?? "";
+    } catch {
+      /* ignore */
+    }
+    if (!t) {
+      try {
+        t = new URL(entryUrl(stackRef.current[idxRef.current] ?? "")).hostname;
+      } catch {
+        /* ignore */
+      }
+    }
+    setTitle((prev) => prev || t || "Page");
+  };
+
+  // Safety net: never leave the loading state on forever.
+  useEffect(() => {
+    if (!loading) return;
+    const id = window.setTimeout(() => setLoading(false), 20_000);
+    return () => window.clearTimeout(id);
+  }, [loading, frameKey]);
+
+  // Something typed before the page finished starting up arrives as ?q=
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (!q) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    navigate(resolveInput(q, engine));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const changeEngine = (value: Engine) => {
     setEngine(value);
     window.localStorage.setItem("slipstream-engine", value);
@@ -219,6 +256,7 @@ export function Browser() {
               <Search className="h-4 w-4 text-muted-foreground" />
               <input
                 autoFocus
+                name="q"
                 value={addr}
                 onChange={(e) => setAddr(e.target.value)}
                 placeholder={`Search ${ENGINES[engine].label} or type a web address`}
@@ -259,7 +297,8 @@ export function Browser() {
             title="Web page"
             allow="autoplay; fullscreen; clipboard-write; encrypted-media; picture-in-picture"
             allowFullScreen
-            onLoad={() => setLoading(false)}
+            onLoad={onFrameLoad}
+            sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-presentation allow-pointer-lock allow-orientation-lock"
             className="h-full w-full border-0 bg-viewport"
           />
         )}

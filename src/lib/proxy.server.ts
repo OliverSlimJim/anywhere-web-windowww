@@ -3,15 +3,16 @@
 // every follow-up request also goes through /api/public/p/.
 import { isAllowedTarget } from "./proxy-guard";
 import { CLIENT_SCRIPT } from "./proxy-client-script";
-import { rewriteCss, rewriteHtml, rewriteM3u8, rewriteUrl } from "./proxy-rewrite";
+import { rewriteCss, rewriteM3u8, rewritePage, rewriteScriptFile, rewriteUrl } from "./proxy-rewrite";
 import { PROXY_PREFIX, decodeOrigin, fromProxyPath } from "./proxy-url";
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
 // ---- simple per-visitor rate limit (best effort, per server instance) ----
+// Only page loads count; a single page can pull in hundreds of files.
 const hits = new Map<string, { n: number; reset: number }>();
-const LIMIT = 900; // requests per minute per visitor (a page loads many files)
+const LIMIT = 240; // page loads per minute per visitor
 
 function limited(ip: string): boolean {
   const now = Date.now();
@@ -82,6 +83,21 @@ const COPY_HEADERS = [
   "expires",
 ];
 
+const DROP_HEADER =
+  /^(host|cookie|origin|referer|connection|keep-alive|transfer-encoding|upgrade|te|trailer|content-length|accept-encoding|priority|forwarded|cdn-loop|true-client-ip|x-real-ip|x-forwarded-.*|proxy-.*|sec-.*|cf-.*|user-agent)$/i;
+
+/** The real address of the proxied page that made this request, if any. */
+function realReferer(request: Request): string | null {
+  const ref = request.headers.get("referer");
+  if (!ref) return null;
+  try {
+    const r = new URL(ref);
+    return fromProxyPath(r.pathname, r.search);
+  } catch {
+    return null;
+  }
+}
+
 export async function handleProxy(request: Request): Promise<Response> {
   const url = new URL(request.url);
 
@@ -95,7 +111,9 @@ export async function handleProxy(request: Request): Promise<Response> {
     request.headers.get("cf-connecting-ip") ??
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     "unknown";
-  if (limited(ip)) return new Response("Too many requests", { status: 429, headers: { "retry-after": "30" } });
+  const dest = request.headers.get("sec-fetch-dest") ?? "";
+  const isPage = dest === "document" || dest === "iframe" || dest === "frame";
+  if (isPage && limited(ip)) return new Response("Too many requests", { status: 429, headers: { "retry-after": "30" } });
 
   const rest = url.pathname.slice(PROXY_PREFIX.length);
   const slash = rest.indexOf("/");
@@ -111,13 +129,16 @@ export async function handleProxy(request: Request): Promise<Response> {
   if (!isAllowedTarget(target, url.host)) return errorPage("That address can't be opened.", 403);
 
   const method = request.method.toUpperCase();
+  // Pass the page's own headers along (API keys, client ids, etc.) minus
+  // anything that would reveal the visitor or this site.
   const headers = new Headers();
+  for (const [name, value] of request.headers) {
+    if (!DROP_HEADER.test(name)) headers.set(name, value);
+  }
   headers.set("user-agent", UA);
-  headers.set("accept", request.headers.get("accept") ?? "*/*");
-  headers.set("accept-language", request.headers.get("accept-language") ?? "en-US,en;q=0.9");
-  headers.set("referer", `${target.origin}/`);
-  const range = request.headers.get("range");
-  if (range) headers.set("range", range);
+  if (!headers.has("accept")) headers.set("accept", "*/*");
+  if (!headers.has("accept-language")) headers.set("accept-language", "en-US,en;q=0.9");
+  headers.set("referer", realReferer(request) ?? `${target.origin}/`);
 
   const prefix = cookiePrefix(target.hostname);
   const cookie = upstreamCookies(request, prefix);
@@ -126,9 +147,8 @@ export async function handleProxy(request: Request): Promise<Response> {
   let body: ArrayBuffer | null = null;
   if (method !== "GET" && method !== "HEAD") {
     body = await request.arrayBuffer();
-    const ct = request.headers.get("content-type");
-    if (ct) headers.set("content-type", ct);
-    headers.set("origin", target.origin);
+    const ref = realReferer(request);
+    headers.set("origin", ref ? new URL(ref).origin : target.origin);
   }
 
   let upstream: Response;
@@ -172,7 +192,7 @@ export async function handleProxy(request: Request): Promise<Response> {
   if (type.includes("text/html") || type.includes("application/xhtml")) {
     const text = await upstream.text();
     out.set("content-type", "text/html; charset=utf-8");
-    return new Response(rewriteHtml(text, target.href, CLIENT_SCRIPT), {
+    return new Response(rewritePage(text, target.href, CLIENT_SCRIPT), {
       status: upstream.status,
       headers: out,
     });
@@ -180,6 +200,12 @@ export async function handleProxy(request: Request): Promise<Response> {
   if (type.includes("text/css")) {
     out.set("content-type", "text/css; charset=utf-8");
     return new Response(rewriteCss(await upstream.text(), target.href), {
+      status: upstream.status,
+      headers: out,
+    });
+  }
+  if (dest === "script" && /javascript|ecmascript/.test(type)) {
+    return new Response(rewriteScriptFile(await upstream.text()), {
       status: upstream.status,
       headers: out,
     });
