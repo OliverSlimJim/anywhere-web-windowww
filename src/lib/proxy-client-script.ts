@@ -31,6 +31,26 @@ const SOURCE = `(function(){
   }
   try { window.__pxO = ORIGIN; } catch (e) {}
 
+  // ---- cookies set by scripts are stored under this site's own prefix ----
+  var CP = '__PXCP__';
+  try {
+    var cd = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+    if (cd && cd.get && CP.indexOf('__p') === 0) Object.defineProperty(document, 'cookie', { configurable: true,
+      get: function(){
+        return String(cd.get.call(document)).split(/;\\s*/).filter(function(c){ return c.indexOf(CP) === 0; })
+          .map(function(c){ return c.slice(CP.length); }).join('; ');
+      },
+      set: function(v){
+        var parts = String(v).split(';'); var pair = (parts.shift() || '').trim();
+        if (!pair || pair.indexOf('=') < 1) return;
+        var keep = parts.map(function(a){ return a.trim(); }).filter(function(a){ return /^(expires|max-age)=/i.test(a); });
+        var c = CP + pair + '; path=/; samesite=lax' + (keep.length ? '; ' + keep.join('; ') : '');
+        if (location.protocol === 'https:') c += '; secure';
+        cd.set.call(document, c);
+      }
+    });
+  } catch (e) {}
+
   // ---- stand-in for window.location that reports the real address ----
   function here(){ return location.pathname + location.search + location.hash; }
   function mkLoc(ignoreSame){
@@ -181,6 +201,8 @@ const SOURCE = `(function(){
   function notify(){
     try { parent.postMessage({ __px: 1, url: real(), title: document.title }, location.origin); } catch (e) {}
   }
+  // Tell the browser window a new page is on its way so it can show progress.
+  addEventListener('pagehide', function(){ try { parent.postMessage({ __px: 1, loading: 1 }, location.origin); } catch (e) {} });
   ['pushState','replaceState'].forEach(function(k){
     var o = history[k];
     history[k] = function(s, t, u){
@@ -201,4 +223,7 @@ const SOURCE = `(function(){
   } catch (e) {}
 })();`;
 
-export const CLIENT_SCRIPT = `<script>${SOURCE}</script>`;
+/** The helper script for one page. `cookiePrefix` keeps each website's cookies apart. */
+export function clientScript(cookiePrefix: string): string {
+  return `<script>${SOURCE.replace("__PXCP__", cookiePrefix.replace(/[^\w]/g, ""))}</script>`;
+}
