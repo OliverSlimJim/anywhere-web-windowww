@@ -2,7 +2,7 @@
 // anything that would reveal or block the proxy, and rewrites the content so
 // every follow-up request also goes through /api/public/p/.
 import { isAllowedTarget } from "./proxy-guard";
-import { CLIENT_SCRIPT } from "./proxy-client-script";
+import { clientScript } from "./proxy-client-script";
 import { rewriteCss, rewriteM3u8, rewritePage, rewriteScriptFile, rewriteUrl } from "./proxy-rewrite";
 import { PROXY_PREFIX, decodeOrigin, fromProxyPath } from "./proxy-url";
 
@@ -192,7 +192,7 @@ export async function handleProxy(request: Request): Promise<Response> {
   if (type.includes("text/html") || type.includes("application/xhtml")) {
     const text = await upstream.text();
     out.set("content-type", "text/html; charset=utf-8");
-    return new Response(rewritePage(text, target.href, CLIENT_SCRIPT), {
+    return new Response(rewritePage(text, target.href, clientScript(prefix)), {
       status: upstream.status,
       headers: out,
     });
