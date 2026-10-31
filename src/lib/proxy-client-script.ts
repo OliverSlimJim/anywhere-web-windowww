@@ -37,7 +37,7 @@ const SOURCE = `(function(){
     var cd = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
     if (cd && cd.get && CP.indexOf('__p') === 0) Object.defineProperty(document, 'cookie', { configurable: true,
       get: function(){
-        return String(cd.get.call(document)).split(/;\s*/).filter(function(c){ return c.indexOf(CP) === 0; })
+        return String(cd.get.call(document)).split(/;\\s*/).filter(function(c){ return c.indexOf(CP) === 0; })
           .map(function(c){ return c.slice(CP.length); }).join('; ');
       },
       set: function(v){
