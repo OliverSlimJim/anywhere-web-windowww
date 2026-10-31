@@ -142,11 +142,29 @@ export async function soundcloudSearch(q: string): Promise<TrackSummary[]> {
 export async function soundcloudStream(trackUrl: string) {
   const track = await scGet("/resolve", { url: trackUrl });
   if (track.kind !== "track") throw new Error("That link isn't a single track.");
-  const transcodings: any[] = track.media?.transcodings ?? [];
-  const progressive = transcodings.find((t) => t.format?.protocol === "progressive");
-  if (!progressive) throw new Error("This track can't be streamed here.");
+  const transcodings: any[] = (track.media?.transcodings ?? []).filter((t: any) => !t.snipped);
+  // Prefer a plain file; otherwise use the segmented (HLS) stream, MP3 before AAC/Opus.
+  const rank = (t: any) => {
+    const p = t.format?.protocol ?? "";
+    const m = t.format?.mime_type ?? "";
+    if (p === "progressive") return 0;
+    if (p === "hls" && m.includes("mpeg")) return 1;
+    if (p === "hls" && m.includes("mp4")) return 2;
+    if (p === "hls") return 3;
+    return 9;
+  };
+  const pick = [...transcodings].sort((a, b) => rank(a) - rank(b)).filter((t) => rank(t) < 9);
+  if (!pick.length) throw new Error("This track can't be streamed here.");
   const auth = track.track_authorization ? { track_authorization: track.track_authorization } : {};
-  const info = await scGet(new URL(progressive.url).pathname.replace(/^\/?/, "/"), auth);
-  if (!info.url) throw new Error("This track can't be streamed here.");
-  return { ...scSummary(track), stream: info.url as string };
+  for (const t of pick) {
+    try {
+      const info = await scGet(new URL(t.url).pathname.replace(/^\/?/, "/"), auth);
+      if (info?.url) {
+        return { ...scSummary(track), stream: info.url as string, hls: t.format?.protocol === "hls" };
+      }
+    } catch {
+      /* try the next format */
+    }
+  }
+  throw new Error("This track can't be streamed here.");
 }
