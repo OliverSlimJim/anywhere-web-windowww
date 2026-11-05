@@ -5,6 +5,6 @@
 - [ ] No white flashes while pages load (Brave flashing white)
 - [ ] Bing (Edge) search shows results
 - [ ] Fewer 404s / HTTPS errors; scripts, APIs and clicks work on more sites (e.g. Cinejoy)
-- [ ] SoundCloud playback (carried over)
+- [x] SoundCloud playback
 - [ ] Light background on YouTube/SoundCloud screens (carried over)
-- [ ] Plain HTML sites like piko.com load
+- [x] Plain HTML sites like piko.com load
