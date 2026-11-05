@@ -125,9 +125,10 @@ export function YouTubePanel({ videoId, query, onOpen, onFallback }: PanelProps 
     stream({ data: { id: videoId } })
       .then((r) => {
         if (!live) return;
-        setVideo(r.ok ? { loading: false, url: r.url, title: r.title, author: r.author } : { loading: false, error: r.error });
+        if (r.ok) setVideo({ loading: false, url: r.url, title: r.title, author: r.author });
+        else { setVideo({ loading: false, error: r.error }); setEmbed(true); }
       })
-      .catch(() => live && setVideo({ loading: false, error: "This video can't be played here." }));
+      .catch(() => { if (live) { setVideo({ loading: false, error: "This video can't be played here." }); setEmbed(true); } });
     return () => {
       live = false;
     };
@@ -140,7 +141,7 @@ export function YouTubePanel({ videoId, query, onOpen, onFallback }: PanelProps 
           <div className="aspect-video w-full overflow-hidden rounded-2xl border bg-chrome">
             {embed ? (
               <iframe
-                src={toProxyUrl(`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1`)}
+                src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1`}
                 className="h-full w-full"
                 allow="autoplay; fullscreen; encrypted-media"
                 allowFullScreen
@@ -224,7 +225,7 @@ export function SoundCloudPanel({ trackUrl, query, onOpen, onFallback }: PanelPr
               <>
                 <h2 className="truncate font-display text-lg font-bold text-foreground">{track.data.title}</h2>
                 <p className="mb-3 text-sm text-muted-foreground">{track.data.author}</p>
-                <audio key={track.data.stream} src={proxied(track.data.stream)} controls autoPlay className="w-full" />
+                <StreamAudio key={track.data.stream} src={proxied(track.data.stream)} hls={!!(track.data as { hls?: boolean }).hls} />
               </>
             )}
             {track.error && (
@@ -244,4 +245,30 @@ export function SoundCloudPanel({ trackUrl, query, onOpen, onFallback }: PanelPr
       <Results items={results.items} onOpen={onOpen} square />
     </div>
   );
+}
+
+function StreamAudio({ src, hls }: { src: string; hls: boolean }) {
+  const ref = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (!hls || el.canPlayType("application/vnd.apple.mpegurl")) {
+      el.src = src;
+      return;
+    }
+    let player: { destroy: () => void } | null = null;
+    let gone = false;
+    import("hls.js").then(({ default: Hls }) => {
+      if (gone || !Hls.isSupported()) return;
+      const h = new Hls();
+      h.loadSource(src);
+      h.attachMedia(el);
+      player = h;
+    });
+    return () => {
+      gone = true;
+      player?.destroy();
+    };
+  }, [src, hls]);
+  return <audio ref={ref} controls autoPlay className="w-full" />;
 }
