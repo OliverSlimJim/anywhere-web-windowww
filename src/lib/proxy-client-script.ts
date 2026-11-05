@@ -219,7 +219,7 @@ const SOURCE = `(function(){
   var last = '';
   setInterval(function(){ var k = real() + '|' + document.title; if (k !== last) { last = k; notify(); } }, 1000);
   try {
-    if (navigator.serviceWorker) navigator.serviceWorker.register = function(){ return Promise.reject(new Error('disabled')); };
+    if (navigator.serviceWorker) navigator.serviceWorker.register = function(){ return new Promise(function(){}); };
   } catch (e) {}
 })();`;
 
