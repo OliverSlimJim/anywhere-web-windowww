@@ -7,3 +7,4 @@
 - [ ] Fewer 404s / HTTPS errors; scripts, APIs and clicks work on more sites (e.g. Cinejoy)
 - [ ] SoundCloud playback (carried over)
 - [ ] Light background on YouTube/SoundCloud screens (carried over)
+- [ ] Plain HTML sites like piko.com load
