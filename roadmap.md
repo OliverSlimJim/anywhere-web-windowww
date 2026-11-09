@@ -8,3 +8,6 @@
 - [x] SoundCloud playback
 - [ ] Light background on YouTube/SoundCloud screens (carried over)
 - [x] Plain HTML sites like piko.com load
+- [ ] CineJoy movie servers (video players) load and play
+- [ ] denisonisd.org: clicking links shows "deploying proxy" and nothing loads
+- [ ] TikTok shows 404
