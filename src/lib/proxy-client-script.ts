@@ -29,7 +29,21 @@ const SOURCE = `(function(){
       return P + enc(a.origin) + a.pathname + a.search + a.hash;
     } catch (e) { return u; }
   }
-  try { window.__pxO = ORIGIN; } catch (e) {}
+  // Proxy address -> the real address it stands for (used by getters, so
+  // scripts that read link targets see the real site, not this one).
+  function unwrap(u){
+    try {
+      if (u == null) return u;
+      var s = String(u), lo = location.origin;
+      if (s.indexOf(lo + P) === 0) s = s.slice(lo.length);
+      if (s.indexOf(P) !== 0) return u;
+      var r = s.slice(P.length), i = r.search(/[\\/?#]/);
+      var e = i < 0 ? r : r.slice(0, i), rest = i < 0 ? '/' : r.slice(i);
+      if (rest.charAt(0) !== '/') rest = '/' + rest;
+      return dec(e) + rest;
+    } catch (x) { return u; }
+  }
+  try { window.__pxO = ORIGIN; window.__pxU = unwrap; } catch (e) {}
 
   // ---- cookies set by scripts are stored under this site's own prefix ----
   var CP = '__PXCP__';
@@ -87,6 +101,24 @@ const SOURCE = `(function(){
   try { Object.defineProperty(document, 'URL', { configurable: true, get: real }); } catch (e) {}
   try { Object.defineProperty(document, 'documentURI', { configurable: true, get: real }); } catch (e) {}
   try { Object.defineProperty(window, 'origin', { configurable: true, get: function(){ return ORIGIN; } }); } catch (e) {}
+  // Routers resolve links against document.baseURI and compare origins.
+  try {
+    var bd = Object.getOwnPropertyDescriptor(Node.prototype, 'baseURI');
+    if (bd && bd.get) Object.defineProperty(Node.prototype, 'baseURI', { configurable: true,
+      get: function(){ return unwrap(bd.get.call(this)); } });
+  } catch (e) {}
+  try {
+    var rd = Object.getOwnPropertyDescriptor(Document.prototype, 'referrer');
+    if (rd && rd.get) Object.defineProperty(document, 'referrer', { configurable: true,
+      get: function(){ return unwrap(rd.get.call(document)) || ''; } });
+  } catch (e) {}
+  [[Response.prototype, 'url'], [XMLHttpRequest.prototype, 'responseURL']].forEach(function(p){
+    try {
+      var d = Object.getOwnPropertyDescriptor(p[0], p[1]);
+      if (d && d.get) Object.defineProperty(p[0], p[1], { configurable: true, enumerable: d.enumerable,
+        get: function(){ return unwrap(d.get.call(this)); } });
+    } catch (e) {}
+  });
 
   // ---- requests made by scripts ----
   var of = window.fetch;
@@ -128,11 +160,54 @@ const SOURCE = `(function(){
       var d = Object.getOwnPropertyDescriptor(p[0].prototype, p[1]);
       if (!d || !d.set) return;
       Object.defineProperty(p[0].prototype, p[1], {
-        get: d.get, enumerable: d.enumerable, configurable: true,
+        enumerable: d.enumerable, configurable: true,
+        get: function(){ return unwrap(d.get.call(this)); },
         set: function(v){ d.set.call(this, wrap(v)); }
       });
     } catch (e) {}
   });
+  // Link parts (a.pathname, a.host ...) should describe the real address too.
+  [HTMLAnchorElement, HTMLAreaElement].forEach(function(C){
+    ['origin','protocol','host','hostname','port','pathname','search','hash'].forEach(function(k){
+      try {
+        var d = Object.getOwnPropertyDescriptor(C.prototype, k);
+        if (!d || !d.get) return;
+        Object.defineProperty(C.prototype, k, { configurable: true, enumerable: d.enumerable,
+          get: function(){
+            if (this.getAttribute('href') == null) return d.get.call(this);
+            try { return new URL(this.href)[k]; } catch (e) { return d.get.call(this); }
+          },
+          set: d.set ? function(v){
+            try { var u = new URL(this.href); u[k] = v; this.href = u.href; } catch (e) { d.set.call(this, v); }
+          } : undefined
+        });
+      } catch (e) {}
+    });
+  });
+
+  // ---- live connections (chat, games, streaming) ----
+  var OWS = window.WebSocket;
+  if (OWS) {
+    var WS = function(u, pr){
+      var s = String(u);
+      try {
+        var a = new URL(s, real().replace(/^http/, 'ws'));
+        if (a.protocol === 'ws:' || a.protocol === 'wss:') {
+          if (a.host === location.host) a = new URL(a.pathname + a.search, ORIGIN.replace(/^http/, 'ws'));
+          s = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + P + enc(a.protocol + '//' + a.host) + a.pathname + a.search;
+        }
+      } catch (e) {}
+      return pr === undefined ? new OWS(s) : new OWS(s, pr);
+    };
+    WS.prototype = OWS.prototype;
+    ['CONNECTING','OPEN','CLOSING','CLOSED'].forEach(function(k){ WS[k] = OWS[k]; });
+    try {
+      var wd = Object.getOwnPropertyDescriptor(OWS.prototype, 'url');
+      if (wd && wd.get) Object.defineProperty(OWS.prototype, 'url', { configurable: true,
+        get: function(){ var r = unwrap(String(wd.get.call(this)).replace(/^ws/, 'http')); return String(r).replace(/^http/, 'ws'); } });
+    } catch (e) {}
+    try { window.WebSocket = WS; } catch (e) {}
+  }
   [HTMLAnchorElement, HTMLFormElement].forEach(function(C){
     try {
       var d = Object.getOwnPropertyDescriptor(C.prototype, 'target');
