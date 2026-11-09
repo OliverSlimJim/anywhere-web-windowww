@@ -69,9 +69,43 @@ function strayProxyRequest(request: Request): Response | null {
   }
 }
 
+// Live connections (WebSockets) opened by proxied pages. Handled here, before
+// the app router, because they need the raw upgrade request.
+async function proxySocket(request: Request): Promise<Response | null> {
+  if ((request.headers.get("upgrade") ?? "").toLowerCase() !== "websocket") return null;
+  const url = new URL(request.url);
+  if (!url.pathname.startsWith(PROXY_PREFIX)) return null;
+  const origin = request.headers.get("origin");
+  if (!origin || new URL(origin).host !== url.host) return new Response("Forbidden", { status: 403 });
+  const { decodeOrigin } = await import("./lib/proxy-url");
+  const { isAllowedTarget } = await import("./lib/proxy-guard");
+  const rest = url.pathname.slice(PROXY_PREFIX.length);
+  const slash = rest.indexOf("/");
+  let target: URL;
+  try {
+    const realOrigin = decodeOrigin(slash < 0 ? rest : rest.slice(0, slash)).replace(/^ws/i, "http");
+    target = new URL((slash < 0 ? "/" : rest.slice(slash)) + url.search, realOrigin);
+  } catch {
+    return new Response("Bad address", { status: 400 });
+  }
+  if (!isAllowedTarget(target, url.host)) return new Response("Forbidden", { status: 403 });
+  const headers = new Headers({ upgrade: "websocket", origin: target.origin });
+  for (const h of ["sec-websocket-protocol", "sec-websocket-key", "sec-websocket-version", "sec-websocket-extensions"]) {
+    const v = request.headers.get(h);
+    if (v) headers.set(h, v);
+  }
+  headers.set(
+    "user-agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+  );
+  return fetch(target.href, { headers });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const socket = await proxySocket(request);
+      if (socket) return socket;
       const stray = strayProxyRequest(request);
       if (stray) return stray;
       const handler = await getServerEntry();
