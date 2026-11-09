@@ -171,16 +171,14 @@ const SOURCE = `(function(){
     ['origin','protocol','host','hostname','port','pathname','search','hash'].forEach(function(k){
       try {
         var d = Object.getOwnPropertyDescriptor(C.prototype, k);
-        var hd = Object.getOwnPropertyDescriptor(C.prototype, 'href');
-        if (!d || !d.get || !hd) return;
+        if (!d || !d.get) return;
         Object.defineProperty(C.prototype, k, { configurable: true, enumerable: d.enumerable,
           get: function(){
-            var h = this.getAttribute('href');
-            if (h == null) return d.get.call(this);
-            try { return new URL(unwrap(d.get.call(this) === '' && k !== 'hash' ? h : hd.get.call(this)))[k]; } catch (e) { return d.get.call(this); }
+            if (this.getAttribute('href') == null) return d.get.call(this);
+            try { return new URL(this.href)[k]; } catch (e) { return d.get.call(this); }
           },
           set: d.set ? function(v){
-            try { var u = new URL(hd.get.call(this)); u[k] = v; this.href = u.href; } catch (e) { d.set.call(this, v); }
+            try { var u = new URL(this.href); u[k] = v; this.href = u.href; } catch (e) { d.set.call(this, v); }
           } : undefined
         });
       } catch (e) {}
