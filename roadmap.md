@@ -6,7 +6,7 @@
 - [x] Bing (Edge) search shows results
 - [ ] Fewer 404s / HTTPS errors; scripts, APIs and clicks work on more sites (e.g. Cinejoy)
 - [x] SoundCloud playback
-- [ ] Light background on YouTube/SoundCloud screens (carried over)
+- [x] Light background on YouTube/SoundCloud screens (carried over)
 - [x] Plain HTML sites like piko.com load
 - [ ] CineJoy movie servers (video players) load and play
 - [ ] denisonisd.org: clicking links shows "deploying proxy" and nothing loads
