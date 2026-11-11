@@ -159,7 +159,7 @@
 
 @layer components {
   .browser-window {
-    @apply flex h-full flex-col overflow-hidden rounded-2xl border bg-card;
+    @apply relative flex h-full flex-col overflow-hidden rounded-2xl border bg-card;
     box-shadow: var(--window-shadow);
   }
   .chrome-btn {

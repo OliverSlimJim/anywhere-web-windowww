@@ -287,6 +287,17 @@ const SOURCE = `(function(){
       return r;
     };
   });
+  // Some sites (Bing) keep results hidden until they see the mouse move.
+  addEventListener('DOMContentLoaded', function(){
+    try {
+      document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 10, clientY: 10 }));
+      if (/(^|\.)bing\.com$/.test(new URL(ORIGIN).hostname)) {
+        var st = document.createElement('style');
+        st.textContent = '#b_content,#b_results{visibility:visible!important;opacity:1!important}';
+        document.head && document.head.appendChild(st);
+      }
+    } catch (e) {}
+  });
   addEventListener('DOMContentLoaded', notify);
   addEventListener('load', notify);
   addEventListener('popstate', notify);
