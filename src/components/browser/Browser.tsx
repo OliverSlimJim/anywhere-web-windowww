@@ -13,6 +13,11 @@ import {
   MessageCircle,
   Newspaper,
   Code2,
+  Plus,
+  X,
+  Star,
+  Bookmark,
+  Trash2,
 } from "lucide-react";
 
 import { FORCE_PREFIX, classify, displayAddress, entryUrl } from "@/lib/browser-routing";
@@ -28,7 +33,164 @@ const QUICK_LINKS = [
   { label: "GitHub", url: "https://github.com", icon: Code2 },
 ];
 
+type TabInfo = { id: number; entry: string };
+type Bookmark = { url: string; title: string };
+const TABS_KEY = "slipstream-tabs";
+const BM_KEY = "slipstream-bookmarks";
+
 export function Browser() {
+  const [tabs, setTabs] = useState<TabInfo[]>([{ id: 1, entry: HOME_ENTRY }]);
+  const [active, setActive] = useState(1);
+  const [titles, setTitles] = useState<Record<number, string>>({});
+  const [entries, setEntries] = useState<Record<number, string>>({});
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [ready, setReady] = useState(false);
+  const [manage, setManage] = useState(false);
+  const nextId = useRef(2);
+
+  useEffect(() => {
+    try {
+      const t = JSON.parse(localStorage.getItem(TABS_KEY) || "null") as { tabs: string[]; active: number } | null;
+      if (t && t.tabs.length) {
+        const list = t.tabs.map((entry, i) => ({ id: i + 1, entry }));
+        nextId.current = list.length + 1;
+        setTabs(list);
+        setActive(list[Math.min(t.active, list.length - 1)]?.id ?? 1);
+      }
+      setBookmarks(JSON.parse(localStorage.getItem(BM_KEY) || "[]") as Bookmark[]);
+    } catch {
+      /* ignore */
+    }
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    const list = tabs.map((t) => entries[t.id] ?? t.entry);
+    localStorage.setItem(TABS_KEY, JSON.stringify({ tabs: list, active: tabs.findIndex((t) => t.id === active) }));
+  }, [tabs, entries, active, ready]);
+
+  const saveBm = (b: Bookmark[]) => {
+    setBookmarks(b);
+    localStorage.setItem(BM_KEY, JSON.stringify(b));
+  };
+  const newTab = (entry = HOME_ENTRY) => {
+    const id = nextId.current++;
+    setTabs((t) => [...t, { id, entry }]);
+    setActive(id);
+  };
+  const closeTab = (id: number) => {
+    setTabs((t) => {
+      const i = t.findIndex((x) => x.id === id);
+      const rest = t.filter((x) => x.id !== id);
+      if (!rest.length) {
+        const nid = nextId.current++;
+        setActive(nid);
+        return [{ id: nid, entry: HOME_ENTRY }];
+      }
+      if (id === active) setActive((rest[Math.max(0, i - 1)] ?? rest[0]!).id);
+      return rest;
+    });
+  };
+
+  return (
+    <div className="browser-window">
+      <div className="flex items-end gap-2 overflow-x-auto bg-chrome px-3 pt-2">
+        <div className="mb-2 flex flex-none gap-1.5">
+          <span className="h-3 w-3 rounded-full bg-destructive/80" />
+          <span className="h-3 w-3 rounded-full bg-primary/80" />
+          <span className="h-3 w-3 rounded-full bg-chart-4/80" />
+        </div>
+        {tabs.map((t) => (
+          <div
+            key={t.id}
+            role="tab"
+            aria-selected={t.id === active}
+            onClick={() => setActive(t.id)}
+            className={`tab-chip ml-1 cursor-pointer ${t.id === active ? "" : "opacity-60 hover:opacity-90"}`}
+          >
+            <Globe className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span className="truncate">{titles[t.id] || "New tab"}</span>
+            <button
+              aria-label="Close tab"
+              className="ml-auto rounded p-0.5 hover:bg-secondary"
+              onClick={(e) => {
+                e.stopPropagation();
+                closeTab(t.id);
+              }}
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        ))}
+        <button aria-label="New tab" className="chrome-btn mb-1 flex-none" onClick={() => newTab()}>
+          <Plus className="h-4 w-4" />
+        </button>
+      </div>
+      {tabs.map((t) => (
+        <BrowserTab
+          key={t.id}
+          initial={t.entry}
+          hidden={t.id !== active}
+          bookmarks={bookmarks}
+          onBookmarks={saveBm}
+          onManage={() => setManage(true)}
+          onInfo={(title, entry) => {
+            setTitles((x) => (x[t.id] === title ? x : { ...x, [t.id]: title }));
+            setEntries((x) => (x[t.id] === entry ? x : { ...x, [t.id]: entry }));
+          }}
+        />
+      ))}
+      {manage && (
+        <div className="absolute inset-0 z-50 grid place-items-center bg-background/80 p-4" onClick={() => setManage(false)}>
+          <div className="w-full max-w-lg rounded-xl border bg-card p-4" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-display text-lg font-semibold text-foreground">Bookmarks</h2>
+              <button className="chrome-btn" aria-label="Close" onClick={() => setManage(false)}>
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {!bookmarks.length && <p className="text-sm text-muted-foreground">No bookmarks yet. Press the star to add one.</p>}
+            <ul className="max-h-[60vh] space-y-2 overflow-y-auto">
+              {bookmarks.map((b, i) => (
+                <li key={b.url + i} className="flex items-center gap-2">
+                  <input
+                    className="min-w-0 flex-1 rounded-md border bg-secondary px-2 py-1 text-sm text-foreground outline-none"
+                    value={b.title}
+                    aria-label="Bookmark name"
+                    onChange={(e) => saveBm(bookmarks.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
+                  />
+                  <button className="chrome-btn" aria-label="Open" onClick={() => { newTab(b.url); setManage(false); }}>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                  <button className="chrome-btn" aria-label="Delete bookmark" onClick={() => saveBm(bookmarks.filter((_, j) => j !== i))}>
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BrowserTab({
+  initial,
+  hidden,
+  bookmarks,
+  onBookmarks,
+  onManage,
+  onInfo,
+}: {
+  initial: string;
+  hidden: boolean;
+  bookmarks: Bookmark[];
+  onBookmarks: (b: Bookmark[]) => void;
+  onManage: () => void;
+  onInfo: (title: string, entry: string) => void;
+}) {
   const [stack, setStack] = useState<string[]>([HOME_ENTRY]);
   const [idx, setIdx] = useState(0);
   const [frameSrc, setFrameSrc] = useState<string | null>(null);
@@ -176,8 +338,14 @@ export function Browser() {
     return () => window.clearTimeout(id);
   }, [loading, frameKey]);
 
+  useEffect(() => {
+    if (initial !== HOME_ENTRY) navigate(initial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Something typed before the page finished starting up arrives as ?q=
   useEffect(() => {
+    if (initial !== HOME_ENTRY) return;
     const q = new URLSearchParams(window.location.search).get("q");
     if (!q) return;
     window.history.replaceState(null, "", window.location.pathname);
@@ -199,20 +367,19 @@ export function Browser() {
           ? "SoundCloud"
           : title || "Loading…";
 
-  return (
-    <div className="browser-window">
-      <div className="flex items-end gap-2 bg-chrome px-3 pt-2">
-        <div className="mb-2 flex gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-destructive/80" />
-          <span className="h-3 w-3 rounded-full bg-primary/80" />
-          <span className="h-3 w-3 rounded-full bg-chart-4/80" />
-        </div>
-        <div className="tab-chip ml-2">
-          <Globe className="h-3.5 w-3.5 shrink-0 text-primary" />
-          <span className="truncate">{tabLabel}</span>
-        </div>
-      </div>
+  useEffect(() => {
+    onInfo(tabLabel, current);
+  });
 
+  const curUrl = view.kind === "home" ? "" : entryUrl(current);
+  const marked = !!curUrl && bookmarks.some((x) => x.url === curUrl);
+  const toggleMark = () => {
+    if (!curUrl) return;
+    onBookmarks(marked ? bookmarks.filter((x) => x.url !== curUrl) : [...bookmarks, { url: curUrl, title: tabLabel }]);
+  };
+
+  return (
+    <div className={hidden ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
       <div className="flex items-center gap-1 border-b bg-card px-3 py-2">
         <button className="chrome-btn" onClick={() => go(-1)} disabled={idx === 0} aria-label="Back">
           <ArrowLeft className="h-4 w-4" />
@@ -240,6 +407,25 @@ export function Browser() {
             className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
           />
         </form>
+        <button className="chrome-btn" onClick={toggleMark} disabled={!curUrl} aria-label={marked ? "Remove bookmark" : "Add bookmark"}>
+          <Star className={`h-4 w-4 ${marked ? "fill-primary text-primary" : ""}`} />
+        </button>
+      </div>
+      <div className="flex items-center gap-1 overflow-x-auto border-b bg-card px-3 py-1 text-xs">
+        <button className="rounded px-2 py-0.5 text-muted-foreground hover:bg-secondary" onClick={onManage}>
+          <Bookmark className="mr-1 inline h-3 w-3" />
+          Bookmarks
+        </button>
+        {bookmarks.map((b, i) => (
+          <button
+            key={b.url + i}
+            className="max-w-[10rem] flex-none truncate rounded px-2 py-0.5 text-foreground hover:bg-secondary"
+            onClick={() => navigate(b.url)}
+            title={b.url}
+          >
+            {b.title || b.url}
+          </button>
+        ))}
       </div>
 
       <div className="relative min-h-0 flex-1 bg-viewport">
@@ -299,7 +485,8 @@ export function Browser() {
             allowFullScreen
             onLoad={onFrameLoad}
             sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-presentation allow-pointer-lock allow-orientation-lock"
-            className="h-full w-full border-0 bg-viewport"
+            className="h-full w-full border-0 bg-viewport transition-opacity duration-150"
+            style={{ opacity: loading && pending.current ? 0 : 1 }}
           />
         )}
 
