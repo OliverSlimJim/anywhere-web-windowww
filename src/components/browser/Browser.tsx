@@ -16,7 +16,7 @@ import {
   Plus,
   X,
   Star,
-  Bookmark,
+  Bookmark as BookmarkIcon,
   Trash2,
 } from "lucide-react";
 
@@ -413,7 +413,7 @@ function BrowserTab({
       </div>
       <div className="flex items-center gap-1 overflow-x-auto border-b bg-card px-3 py-1 text-xs">
         <button className="rounded px-2 py-0.5 text-muted-foreground hover:bg-secondary" onClick={onManage}>
-          <Bookmark className="mr-1 inline h-3 w-3" />
+          <BookmarkIcon className="mr-1 inline h-3 w-3" />
           Bookmarks
         </button>
         {bookmarks.map((b, i) => (
