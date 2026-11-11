@@ -428,7 +428,7 @@ function BrowserTab({
         ))}
       </div>
 
-      <div className="relative min-h-0 flex-1 bg-viewport">
+      <div className={`relative min-h-0 flex-1 ${view.kind === "page" ? "bg-viewport" : "bg-background"}`}>
         {loading && <div className="loading-bar" />}
         {view.kind === "home" && (
           <div className="home-surface flex h-full flex-col items-center justify-center gap-8 overflow-y-auto bg-background px-4 py-10">
