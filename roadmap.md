@@ -1,9 +1,9 @@
 # Roadmap
 
-- [ ] Multiple tabs that stay loaded when switching (and restore after reload)
-- [ ] Bookmark manager (star button, bookmarks bar, manage/edit/delete)
-- [ ] No white flashes while pages load (Brave flashing white)
-- [ ] Bing (Edge) search shows results
+- [x] Multiple tabs that stay loaded when switching (and restore after reload)
+- [x] Bookmark manager (star button, bookmarks bar, manage/edit/delete)
+- [x] No white flashes while pages load (Brave flashing white)
+- [x] Bing (Edge) search shows results
 - [ ] Fewer 404s / HTTPS errors; scripts, APIs and clicks work on more sites (e.g. Cinejoy)
 - [x] SoundCloud playback
 - [ ] Light background on YouTube/SoundCloud screens (carried over)
