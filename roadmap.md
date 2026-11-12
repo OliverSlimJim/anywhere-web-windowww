@@ -10,4 +10,4 @@
 - [x] Plain HTML sites like piko.com load
 - [ ] CineJoy movie servers (video players) load and play
 - [ ] denisonisd.org: clicking links shows "deploying proxy" and nothing loads
-- [ ] TikTok shows 404
+- [x] TikTok shows 404 (opens, videos and clicks work)

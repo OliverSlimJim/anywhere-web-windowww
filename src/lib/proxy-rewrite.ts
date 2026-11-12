@@ -146,6 +146,10 @@ const WIN_LOC_RE = /(?<![\w$])(window|document|self|globalThis|top|parent)(\s*\.
 const BARE_LOC_PROP_RE = new RegExp(`(?<![\\w$.'"\`])location(?=\\s*\\.\\s*(?:${LOC_PROPS})(?![\\w$]))`, "g");
 const BARE_LOC_ASSIGN_RE = /(?<![\w$.'"`])location(?=\s*=(?![=>]))/g;
 const WIN_LOC_KEY_RE = /(?<![\w$])(window|document|self|globalThis)\[(["'])location\2\]/g;
+// Any other `something.location` (routers keep their own reference to the
+// window, e.g. `n.location.pathname`). `__pxLoc` returns the stand-in on the
+// page's window and the normal `.location` on everything else.
+const MEMBER_LOC_RE = /(?<=[\w$)\]]\s*\??)\.(\s*)location(?![\w$])/g;
 
 /** Point `location` reads/writes in a script at the proxy's stand-in. */
 export function rewriteJs(js: string): string {
@@ -156,7 +160,8 @@ export function rewriteJs(js: string): string {
     )
     .replace(WIN_LOC_KEY_RE, (_m, obj: string, q: string) => `${obj}[${q}__pxL${q}]`)
     .replace(BARE_LOC_PROP_RE, "__pxL")
-    .replace(BARE_LOC_ASSIGN_RE, "__pxL");
+    .replace(BARE_LOC_ASSIGN_RE, "__pxL")
+    .replace(MEMBER_LOC_RE, ".$1__pxLoc");
 }
 
 const JS_TYPES = /^\s*(|text\/javascript|application\/javascript|module|text\/ecmascript|application\/ecmascript)\s*$/i;
@@ -193,7 +198,10 @@ export function rewritePage(html: string, pageUrl: string, inject: string): stri
 }
 
 // Workers and pages we didn't prepare have no stand-in; fall back to the real one.
-const SHIM = "self.__pxL||(self.__pxL=self.location);self.__pxT||(self.__pxT=self.location);";
+const SHIM =
+  "self.__pxL||(self.__pxL=self.location);self.__pxT||(self.__pxT=self.location);" +
+  "'__pxLoc'in Object.prototype||Object.defineProperty(Object.prototype,'__pxLoc',{configurable:true," +
+  "get:function(){return this.location},set:function(v){this.location=v}});";
 
 /** Rewrite a script file served through the proxy. */
 export function rewriteScriptFile(js: string): string {

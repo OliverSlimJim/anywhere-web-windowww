@@ -8,3 +8,4 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+- Proxied scripts: rewrite every `x.location` member access to `x.__pxLoc` (client script defines it on the page window/document and Object.prototype); why: routers keep their own window reference and otherwise see the proxy path and show 404s.

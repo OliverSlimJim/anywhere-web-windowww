@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { classify } from "@/lib/browser-routing";
 import { isAllowedTarget, isBlockedHost } from "@/lib/proxy-guard";
-import { rewriteCss, rewriteHtml } from "@/lib/proxy-rewrite";
+import { rewriteCss, rewriteHtml, rewriteJs } from "@/lib/proxy-rewrite";
 import { fromProxyPath, resolveInput, toProxyUrl } from "@/lib/proxy-url";
 
 describe("proxy addresses", () => {
@@ -69,5 +69,16 @@ describe("YouTube and SoundCloud links", () => {
   it("opens the built-in player for a SoundCloud track but a normal page for a profile tab", () => {
     expect(classify("https://soundcloud.com/artist/song").kind).toBe("sc-track");
     expect(classify("https://soundcloud.com/artist/sets").kind).toBe("page");
+  });
+});
+
+describe("script rewriting", () => {
+  it("points a router's own window reference at the real address", () => {
+    expect(rewriteJs("var p=n.location.pathname;")).toBe("var p=n.__pxLoc.pathname;");
+    expect(rewriteJs("a?.location")).toBe("a?.__pxLoc");
+  });
+  it("leaves file paths and plain words alone", () => {
+    expect(rewriteJs('import x from "./location.js"')).toBe('import x from "./location.js"');
+    expect(rewriteJs("var location2 = 1")).toBe("var location2 = 1");
   });
 });

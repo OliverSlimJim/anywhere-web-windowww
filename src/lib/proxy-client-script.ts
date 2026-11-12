@@ -97,6 +97,25 @@ const SOURCE = `(function(){
   [window, document].forEach(function(o){
     try { Object.defineProperty(o, '__pxL', { configurable: false, get: function(){ return LOC.L; }, set: function(v){ LOC.nav(v); } }); } catch (e) {}
   });
+  // Rewritten scripts read \`x.location\` as \`x.__pxLoc\`: this page's window and
+  // document answer with the stand-in, every other object with its own .location.
+  function defLoc(W){
+    try {
+      var OP = W.Object.prototype;
+      if (!Object.getOwnPropertyDescriptor(OP, '__pxLoc')) Object.defineProperty(OP, '__pxLoc', { configurable: true,
+        get: function(){ return this.location; }, set: function(v){ this.location = v; } });
+    } catch (e) {}
+  }
+  defLoc(window);
+  try { defLoc(parent); defLoc(top); } catch (e) {}
+  [window, document].forEach(function(o){
+    try { Object.defineProperty(o, '__pxLoc', { configurable: false, get: function(){ return LOC.L; }, set: function(v){ LOC.nav(v); } }); } catch (e) {}
+  });
+  try {
+    var cwd = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
+    if (cwd && cwd.get) Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { configurable: true, enumerable: cwd.enumerable,
+      get: function(){ var w = cwd.get.call(this); if (w) defLoc(w); return w; } });
+  } catch (e) {}
   try { Object.defineProperty(window, '__pxT', { configurable: false, get: function(){ return TOP.L; }, set: function(v){ TOP.nav(v); } }); } catch (e) {}
   try { Object.defineProperty(document, 'URL', { configurable: true, get: real }); } catch (e) {}
   try { Object.defineProperty(document, 'documentURI', { configurable: true, get: real }); } catch (e) {}
