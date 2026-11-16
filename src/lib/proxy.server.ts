@@ -135,7 +135,9 @@ export async function handleProxy(request: Request): Promise<Response> {
   for (const [name, value] of request.headers) {
     if (!DROP_HEADER.test(name)) headers.set(name, value);
   }
-  headers.set("user-agent", UA);
+  // Keep the visitor's own browser name: sites like TikTok sign requests with it
+  // and reject ones whose signature doesn't match.
+  headers.set("user-agent", request.headers.get("user-agent") || UA);
   if (!headers.has("accept")) headers.set("accept", "*/*");
   if (!headers.has("accept-language")) headers.set("accept-language", "en-US,en;q=0.9");
   headers.set("referer", realReferer(request) ?? `${target.origin}/`);
@@ -164,6 +166,7 @@ export async function handleProxy(request: Request): Promise<Response> {
     return errorPage("The site didn't respond. It may be down or may block this kind of request.", 502);
   }
 
+  if (target.pathname.includes("/api/search/general/full")) console.log("TTDBG", target.href.slice(0,120), JSON.stringify([...upstream.headers]));
   const out = new Headers();
   for (const name of COPY_HEADERS) {
     const v = upstream.headers.get(name);

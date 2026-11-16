@@ -114,7 +114,10 @@ const SOURCE = `(function(){
   try {
     var cwd = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
     if (cwd && cwd.get) Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { configurable: true, enumerable: cwd.enumerable,
-      get: function(){ var w = cwd.get.call(this); if (w) defLoc(w); return w; } });
+      get: function(){ var w = cwd.get.call(this); if (w) { defLoc(w); adopt(w); } return w; } });
+    var cdd = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentDocument');
+    if (cdd && cdd.get) Object.defineProperty(HTMLIFrameElement.prototype, 'contentDocument', { configurable: true, enumerable: cdd.enumerable,
+      get: function(){ var d = cdd.get.call(this); if (d) adopt(d.defaultView); return d; } });
   } catch (e) {}
   try { Object.defineProperty(window, '__pxT', { configurable: false, get: function(){ return TOP.L; }, set: function(v){ TOP.nav(v); } }); } catch (e) {}
   try { Object.defineProperty(document, 'URL', { configurable: true, get: real }); } catch (e) {}
@@ -129,7 +132,12 @@ const SOURCE = `(function(){
   try {
     var rd = Object.getOwnPropertyDescriptor(Document.prototype, 'referrer');
     if (rd && rd.get) Object.defineProperty(document, 'referrer', { configurable: true,
-      get: function(){ return unwrap(rd.get.call(document)) || ''; } });
+      get: function(){
+        var r = unwrap(rd.get.call(document)) || '';
+        // The browser window itself is not a page the site should know about.
+        try { if (new URL(r).origin === location.origin) return ''; } catch (e) {}
+        return r;
+      } });
   } catch (e) {}
   [[Response.prototype, 'url'], [XMLHttpRequest.prototype, 'responseURL']].forEach(function(p){
     try {
@@ -140,28 +148,60 @@ const SOURCE = `(function(){
   });
 
   // ---- requests made by scripts ----
-  var of = window.fetch;
-  if (of) window.fetch = function(i, o){
+  // Also applied to blank frames the page creates: some sites borrow a clean
+  // fetch from one, which would otherwise skip the proxy.
+  function patchNet(W){
     try {
-      if (typeof i === 'string' || (window.URL && i instanceof URL)) i = wrap(i);
-      else if (i && i.url) i = new Request(wrap(i.url), i);
+      if (!W || W.__pxN) return; W.__pxN = 1;
+      var of = W.fetch;
+      if (of) W.fetch = function(i, o){
+        try {
+          if (typeof i === 'string' || (W.URL && i instanceof W.URL)) i = wrap(i);
+          else if (i && i.url) i = new W.Request(wrap(i.url), i);
+        } catch (e) {}
+        return of.call(W, i, o);
+      };
+      var ox = W.XMLHttpRequest && W.XMLHttpRequest.prototype.open;
+      if (ox) W.XMLHttpRequest.prototype.open = function(){ arguments[1] = wrap(arguments[1]); return ox.apply(this, arguments); };
+      var sb = W.navigator.sendBeacon;
+      if (sb) W.navigator.sendBeacon = function(u, d){ return sb.call(W.navigator, wrap(u), d); };
     } catch (e) {}
-    return of.call(this, i, o);
-  };
-  var ox = XMLHttpRequest.prototype.open;
-  XMLHttpRequest.prototype.open = function(){ arguments[1] = wrap(arguments[1]); return ox.apply(this, arguments); };
-  try {
-    var sb = navigator.sendBeacon;
-    if (sb) navigator.sendBeacon = function(u, d){ return sb.call(navigator, wrap(u), d); };
-  } catch (e) {}
+  }
+  patchNet(window);
+  function adopt(w){
+    try { if (w && !w.__px && w !== window) { defLoc(w); patchNet(w); } } catch (e) {}
+  }
   ['Worker','SharedWorker','EventSource'].forEach(function(n){
     var O = window[n]; if (!O) return;
     var W = function(u, o){ return new O(wrap(u), o); };
     W.prototype = O.prototype;
     try { window[n] = W; } catch (e) {}
   });
-  var oo = window.open;
-  window.open = function(u, t, f){ if (u) location.assign(wrap(u)); return window; };
+  // Pop-ups open in a new Slipstream tab in the background instead of
+  // replacing this page (free movie sites open an ad on the first click).
+  var lastOpen = 0;
+  function openTab(u){
+    try {
+      var s = String(u == null ? '' : u);
+      if (!s || /^(about|javascript):/i.test(s)) return false;
+      var href = new URL(unwrap(s), real()).href;
+      if (!/^https?:/i.test(href)) return false;
+      var ua = navigator.userActivation;
+      if (ua && !ua.isActive) return false;
+      var now = Date.now(); if (now - lastOpen < 800) return false; lastOpen = now;
+      top.postMessage({ __px: 1, open: href }, location.origin);
+      return true;
+    } catch (e) { return false; }
+  }
+  window.open = function(u){
+    var sent = openTab(u);
+    var stub = { closed: false, opener: window, name: '', document: null,
+      close: function(){ stub.closed = true; }, focus: function(){}, blur: function(){}, postMessage: function(){} };
+    stub.location = { assign: function(v){ if (!sent) sent = openTab(v); }, replace: function(v){ if (!sent) sent = openTab(v); }, reload: function(){} };
+    Object.defineProperty(stub.location, 'href', { get: function(){ return 'about:blank'; }, set: function(v){ if (!sent) sent = openTab(v); } });
+    Object.defineProperty(stub, '__pxLoc', { get: function(){ return stub.location; }, set: function(v){ if (!sent) sent = openTab(v); } });
+    return stub;
+  };
 
   // ---- attributes set by scripts ----
   var sa = Element.prototype.setAttribute;
@@ -324,8 +364,54 @@ const SOURCE = `(function(){
   var last = '';
   setInterval(function(){ var k = real() + '|' + document.title; if (k !== last) { last = k; notify(); } }, 1000);
   try {
-    if (navigator.serviceWorker) navigator.serviceWorker.register = function(){ return new Promise(function(){}); };
+    // Background helpers can't run inside the proxy. Let the browser window
+    // explain that instead of the page waiting forever without a word.
+    if (navigator.serviceWorker) navigator.serviceWorker.register = function(){
+      try { top.postMessage({ __px: 1, sw: 1 }, location.origin); } catch (e) {}
+      return new Promise(function(){});
+    };
   } catch (e) {}
+})();`;
+
+// Prepended to worker scripts (they run without the page helper above).
+export const WORKER_SHIM = `(function(){
+  if (self.__pxW) return; self.__pxW = 1;
+  var P = '/api/public/p/', lp = self.location.pathname;
+  if (lp.indexOf(P) !== 0) return;
+  var m = lp.slice(P.length), i = m.indexOf('/'), e = i < 0 ? m : m.slice(0, i);
+  function dec(s){ s = s.replace(/-/g,'+').replace(/_/g,'/'); while (s.length % 4) s += '='; return atob(s); }
+  function enc(s){ return btoa(s).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,''); }
+  var O; try { O = dec(e); } catch (x) { return; }
+  var REAL = O + (i < 0 ? '/' : m.slice(i)) + self.location.search;
+  function wrap(u){
+    try {
+      var s = String(u);
+      if (!s || /^(data|blob):/i.test(s) || s.indexOf(P) === 0 || s.indexOf(self.location.origin + P) === 0) return u;
+      var a = new URL(s, REAL);
+      if (a.protocol !== 'http:' && a.protocol !== 'https:') return u;
+      if (a.origin === self.location.origin) a = new URL(a.pathname + a.search, O);
+      return P + enc(a.origin) + a.pathname + a.search;
+    } catch (x) { return u; }
+  }
+  var of = self.fetch;
+  if (of) self.fetch = function(a, o){
+    try { if (typeof a === 'string' || a instanceof URL) a = wrap(a); else if (a && a.url) a = new Request(wrap(a.url), a); } catch (x) {}
+    return of.call(self, a, o);
+  };
+  if (self.XMLHttpRequest) { var ox = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function(){ arguments[1] = wrap(arguments[1]); return ox.apply(this, arguments); }; }
+  if (self.importScripts) { var oi = self.importScripts;
+    self.importScripts = function(){ return oi.apply(self, Array.prototype.map.call(arguments, wrap)); }; }
+  var OWS = self.WebSocket;
+  if (OWS) { var WS = function(u, pr){
+      var s = String(u);
+      try { var a = new URL(s, REAL.replace(/^http/, 'ws'));
+        if (a.protocol === 'ws:' || a.protocol === 'wss:')
+          s = (self.location.protocol === 'https:' ? 'wss://' : 'ws://') + self.location.host + P + enc(a.protocol + '//' + a.host) + a.pathname + a.search;
+      } catch (x) {}
+      return pr === undefined ? new OWS(s) : new OWS(s, pr);
+    };
+    WS.prototype = OWS.prototype; try { self.WebSocket = WS; } catch (x) {} }
 })();`;
 
 /** The helper script for one page. `cookiePrefix` keeps each website's cookies apart. */
