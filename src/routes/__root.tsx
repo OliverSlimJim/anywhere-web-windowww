@@ -78,10 +78,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Slipstream" },
-      { name: "description", content: "Browse any website right inside this page." },
-      { property: "og:title", content: "Slipstream" },
-      { property: "og:description", content: "Browse any website right inside this page." },
+      { title: "Deka Browser" },
+      { name: "description", content: "Browse any website right inside this page. Matrix green." },
+      { property: "og:title", content: "Deka Browser" },
+      { property: "og:description", content: "Browse any website right inside this page. Matrix green." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -124,7 +124,6 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
     </QueryClientProvider>
   );
