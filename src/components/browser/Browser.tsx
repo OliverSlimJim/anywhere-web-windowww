@@ -33,10 +33,122 @@ const QUICK_LINKS = [
   { label: "GitHub", url: "https://github.com", icon: Code2 },
 ];
 
+const FUNNY_MESSAGES = [
+  "Teaching packets good manners…",
+  "Bribing the firewall with cookies…",
+  "Untangling the spaghetti…",
+  "Convincing servers we're friendly…",
+  "Decrypting the matrix…",
+  "Asking the internet nicely…",
+  "Warming up the proxy hamster…",
+  "Herding digital cats…",
+  "Polishing the pixels…",
+  "Negotiating with CAPTCHAs…",
+  "Spinning up the flux capacitor…",
+  "Making sure the bits are in order…",
+  "Whispering sweet nothings to DNS…",
+  "Checking under the digital couch…",
+  "Loading… but make it fashion.",
+];
+
 type TabInfo = { id: number; entry: string };
 type Bookmark = { url: string; title: string };
-const TABS_KEY = "slipstream-tabs";
-const BM_KEY = "slipstream-bookmarks";
+const TABS_KEY = "deka-tabs";
+const BM_KEY = "deka-bookmarks";
+const INTRO_KEY = "deka-intro-seen";
+
+function pickFunny() {
+  return FUNNY_MESSAGES[Math.floor(Math.random() * FUNNY_MESSAGES.length)]!;
+}
+
+function IntroScreen({ onDone }: { onDone: () => void }) {
+  const [leaving, setLeaving] = useState(false);
+
+  const finish = () => {
+    if (leaving) return;
+    setLeaving(true);
+    window.localStorage.setItem(INTRO_KEY, "1");
+    window.setTimeout(onDone, 520);
+  };
+
+  useEffect(() => {
+    const id = window.setTimeout(finish, 3200);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  return (
+    <div className={`deka-intro ${leaving ? "leaving" : ""}`} onClick={finish} role="button" tabIndex={0}>
+      <div className="matrix-rain" aria-hidden>
+        <MatrixRain />
+      </div>
+      <div className="relative z-10 flex flex-col items-center gap-6 px-6 text-center">
+        <p className="font-mono text-xs tracking-[0.35em] text-primary/70 uppercase">System online</p>
+        <h1 className="font-display text-5xl font-bold tracking-tight text-foreground sm:text-7xl glow-text">
+          Deka<span className="text-primary"> Browser</span>
+        </h1>
+        <p className="max-w-md font-mono text-sm text-muted-foreground">
+          A browser inside a page. No direct embeds. Just the matrix green glow.
+        </p>
+        <button
+          type="button"
+          onClick={finish}
+          className="mt-4 rounded-full border border-primary/50 bg-primary/10 px-6 py-2 font-mono text-sm text-primary transition-all hover:bg-primary hover:text-primary-foreground hover:shadow-[0_0_24px_oklch(0.78_0.22_145/0.45)]"
+        >
+          Enter →
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function MatrixRain() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    let w = (canvas.width = window.innerWidth);
+    let h = (canvas.height = window.innerHeight);
+    const cols = Math.floor(w / 18);
+    const drops = Array.from({ length: cols }, () => Math.random() * -40);
+    const chars = "アイウエオカキクケコサシスセソ01デカ";
+    let raf = 0;
+    const draw = () => {
+      ctx.fillStyle = "rgba(5, 12, 8, 0.08)";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#22c55e";
+      ctx.font = "14px monospace";
+      for (let i = 0; i < drops.length; i++) {
+        const ch = chars[Math.floor(Math.random() * chars.length)]!;
+        ctx.fillText(ch, i * 18, drops[i]! * 18);
+        if (drops[i]! * 18 > h && Math.random() > 0.975) drops[i] = 0;
+        drops[i]! += 1;
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    const onResize = () => {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+  return <canvas ref={ref} className="h-full w-full" />;
+}
+
+function LoadingOverlay({ message }: { message: string }) {
+  return (
+    <div className="loading-overlay">
+      <div className="loading-spinner" />
+      <p className="funny-msg">{message}</p>
+    </div>
+  );
+}
 
 export function Browser() {
   const [tabs, setTabs] = useState<TabInfo[]>([{ id: 1, entry: HOME_ENTRY }]);
@@ -46,6 +158,7 @@ export function Browser() {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [ready, setReady] = useState(false);
   const [manage, setManage] = useState(false);
+  const [showIntro, setShowIntro] = useState(false);
   const nextId = useRef(2);
 
   useEffect(() => {
@@ -58,6 +171,7 @@ export function Browser() {
         setActive(list[Math.min(t.active, list.length - 1)]?.id ?? 1);
       }
       setBookmarks(JSON.parse(localStorage.getItem(BM_KEY) || "[]") as Bookmark[]);
+      if (!localStorage.getItem(INTRO_KEY)) setShowIntro(true);
     } catch {
       /* ignore */
     }
@@ -94,85 +208,88 @@ export function Browser() {
   };
 
   return (
-    <div className="browser-window">
-      <div className="flex items-end gap-2 overflow-x-auto bg-chrome px-3 pt-2">
-        <div className="mb-2 flex flex-none gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-destructive/80" />
-          <span className="h-3 w-3 rounded-full bg-primary/80" />
-          <span className="h-3 w-3 rounded-full bg-chart-4/80" />
-        </div>
-        {tabs.map((t) => (
-          <div
-            key={t.id}
-            role="tab"
-            aria-selected={t.id === active}
-            onClick={() => setActive(t.id)}
-            className={`tab-chip ml-1 cursor-pointer ${t.id === active ? "" : "opacity-60 hover:opacity-90"}`}
-          >
-            <Globe className="h-3.5 w-3.5 shrink-0 text-primary" />
-            <span className="truncate">{titles[t.id] || "New tab"}</span>
-            <button
-              aria-label="Close tab"
-              className="ml-auto rounded p-0.5 hover:bg-secondary"
-              onClick={(e) => {
-                e.stopPropagation();
-                closeTab(t.id);
-              }}
-            >
-              <X className="h-3 w-3" />
-            </button>
+    <>
+      {showIntro && <IntroScreen onDone={() => setShowIntro(false)} />}
+      <div className="browser-window">
+        <div className="flex items-end gap-2 overflow-x-auto bg-chrome px-3 pt-2">
+          <div className="mb-2 flex flex-none gap-1.5">
+            <span className="h-3 w-3 rounded-full bg-destructive/80" />
+            <span className="h-3 w-3 rounded-full bg-primary/80" />
+            <span className="h-3 w-3 rounded-full bg-chart-4/80" />
           </div>
-        ))}
-        <button aria-label="New tab" className="chrome-btn mb-1 flex-none" onClick={() => newTab()}>
-          <Plus className="h-4 w-4" />
-        </button>
-      </div>
-      {tabs.map((t) => (
-        <BrowserTab
-          key={t.id}
-          initial={t.entry}
-          hidden={t.id !== active}
-          bookmarks={bookmarks}
-          onBookmarks={saveBm}
-          onManage={() => setManage(true)}
-          onInfo={(title, entry) => {
-            setTitles((x) => (x[t.id] === title ? x : { ...x, [t.id]: title }));
-            setEntries((x) => (x[t.id] === entry ? x : { ...x, [t.id]: entry }));
-          }}
-        />
-      ))}
-      {manage && (
-        <div className="absolute inset-0 z-50 grid place-items-center bg-background/80 p-4" onClick={() => setManage(false)}>
-          <div className="w-full max-w-lg rounded-xl border bg-card p-4" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-display text-lg font-semibold text-foreground">Bookmarks</h2>
-              <button className="chrome-btn" aria-label="Close" onClick={() => setManage(false)}>
-                <X className="h-4 w-4" />
+          {tabs.map((t) => (
+            <div
+              key={t.id}
+              role="tab"
+              aria-selected={t.id === active}
+              onClick={() => setActive(t.id)}
+              className={`tab-chip ml-1 cursor-pointer ${t.id === active ? "" : "opacity-60 hover:opacity-90"}`}
+            >
+              <Globe className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span className="truncate">{titles[t.id] || "New tab"}</span>
+              <button
+                aria-label="Close tab"
+                className="ml-auto rounded p-0.5 hover:bg-secondary"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  closeTab(t.id);
+                }}
+              >
+                <X className="h-3 w-3" />
               </button>
             </div>
-            {!bookmarks.length && <p className="text-sm text-muted-foreground">No bookmarks yet. Press the star to add one.</p>}
-            <ul className="max-h-[60vh] space-y-2 overflow-y-auto">
-              {bookmarks.map((b, i) => (
-                <li key={b.url + i} className="flex items-center gap-2">
-                  <input
-                    className="min-w-0 flex-1 rounded-md border bg-secondary px-2 py-1 text-sm text-foreground outline-none"
-                    value={b.title}
-                    aria-label="Bookmark name"
-                    onChange={(e) => saveBm(bookmarks.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
-                  />
-                  <button className="chrome-btn" aria-label="Open" onClick={() => { newTab(b.url); setManage(false); }}>
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
-                  <button className="chrome-btn" aria-label="Delete bookmark" onClick={() => saveBm(bookmarks.filter((_, j) => j !== i))}>
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
+          ))}
+          <button aria-label="New tab" className="chrome-btn mb-1 flex-none" onClick={() => newTab()}>
+            <Plus className="h-4 w-4" />
+          </button>
         </div>
-      )}
-    </div>
+        {tabs.map((t) => (
+          <BrowserTab
+            key={t.id}
+            initial={t.entry}
+            hidden={t.id !== active}
+            bookmarks={bookmarks}
+            onBookmarks={saveBm}
+            onManage={() => setManage(true)}
+            onInfo={(title, entry) => {
+              setTitles((x) => (x[t.id] === title ? x : { ...x, [t.id]: title }));
+              setEntries((x) => (x[t.id] === entry ? x : { ...x, [t.id]: entry }));
+            }}
+          />
+        ))}
+        {manage && (
+          <div className="absolute inset-0 z-50 grid place-items-center bg-background/80 p-4" onClick={() => setManage(false)}>
+            <div className="w-full max-w-lg rounded-xl border bg-card p-4" onClick={(e) => e.stopPropagation()}>
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="font-display text-lg font-semibold text-foreground">Bookmarks</h2>
+                <button className="chrome-btn" aria-label="Close" onClick={() => setManage(false)}>
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {!bookmarks.length && <p className="text-sm text-muted-foreground">No bookmarks yet. Press the star to add one.</p>}
+              <ul className="max-h-[60vh] space-y-2 overflow-y-auto">
+                {bookmarks.map((b, i) => (
+                  <li key={b.url + i} className="flex items-center gap-2">
+                    <input
+                      className="min-w-0 flex-1 rounded-md border bg-secondary px-2 py-1 text-sm text-foreground outline-none"
+                      value={b.title}
+                      aria-label="Bookmark name"
+                      onChange={(e) => saveBm(bookmarks.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
+                    />
+                    <button className="chrome-btn" aria-label="Open" onClick={() => { newTab(b.url); setManage(false); }}>
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                    <button className="chrome-btn" aria-label="Delete bookmark" onClick={() => saveBm(bookmarks.filter((_, j) => j !== i))}>
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -197,6 +314,7 @@ function BrowserTab({
   const [frameKey, setFrameKey] = useState(0);
   const [title, setTitle] = useState("");
   const [loading, setLoading] = useState(false);
+  const [funny, setFunny] = useState(pickFunny);
   const [swBlocked, setSwBlocked] = useState(false);
   const [engine, setEngine] = useState<Engine>("brave");
   const [addr, setAddr] = useState("");
@@ -212,12 +330,19 @@ function BrowserTab({
   const view = classify(current);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("slipstream-engine");
+    const saved = window.localStorage.getItem("deka-engine");
     if (saved === "brave" || saved === "bing") setEngine(saved);
   }, []);
   useEffect(() => {
     setAddr(displayAddress(current));
   }, [current]);
+
+  useEffect(() => {
+    if (!loading) return;
+    setFunny(pickFunny());
+    const id = window.setInterval(() => setFunny(pickFunny()), 2200);
+    return () => window.clearInterval(id);
+  }, [loading, frameKey]);
 
   const openFrame = useCallback((entry: string) => {
     const v = classify(entry);
@@ -263,7 +388,6 @@ function BrowserTab({
     else setFrameKey((k) => k + 1);
   };
 
-  // The proxied page tells us which address it is showing.
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin) return;
@@ -317,8 +441,6 @@ function BrowserTab({
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  // Fallback for pages that never report back (error pages, plain files):
-  // read the title straight from the frame so the tab never sticks on "Loading…".
   const onFrameLoad = () => {
     setLoading(false);
     pending.current = false;
@@ -338,7 +460,6 @@ function BrowserTab({
     setTitle((prev) => prev || t || "Page");
   };
 
-  // Safety net: never leave the loading state on forever.
   useEffect(() => {
     if (!loading) return;
     const id = window.setTimeout(() => setLoading(false), 20_000);
@@ -350,7 +471,6 @@ function BrowserTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Something typed before the page finished starting up arrives as ?q=
   useEffect(() => {
     if (initial !== HOME_ENTRY) return;
     const q = new URLSearchParams(window.location.search).get("q");
@@ -362,7 +482,7 @@ function BrowserTab({
 
   const changeEngine = (value: Engine) => {
     setEngine(value);
-    window.localStorage.setItem("slipstream-engine", value);
+    window.localStorage.setItem("deka-engine", value);
   };
 
   const tabLabel =
@@ -437,13 +557,15 @@ function BrowserTab({
 
       <div className={`relative min-h-0 flex-1 ${view.kind === "page" ? "bg-viewport" : "bg-background"}`}>
         {loading && <div className="loading-bar" />}
+        {loading && view.kind === "page" && <LoadingOverlay message={funny} />}
+
         {view.kind === "home" && (
           <div className="home-surface flex h-full flex-col items-center justify-center gap-8 overflow-y-auto bg-background px-4 py-10">
             <div className="text-center">
-              <h1 className="font-display text-5xl font-bold tracking-tight text-foreground sm:text-6xl">
-                Slip<span className="text-primary">stream</span>
+              <h1 className="font-display text-5xl font-bold tracking-tight text-foreground sm:text-6xl glow-text">
+                Deka<span className="text-primary"> Browser</span>
               </h1>
-              <p className="mt-2 text-muted-foreground">Search or open any website, right here.</p>
+              <p className="mt-2 font-mono text-sm text-muted-foreground">Search or open any website. Stay in the matrix.</p>
             </div>
             <form onSubmit={submit} className="address-field h-12 w-full max-w-xl flex-none font-sans text-base">
               <Search className="h-4 w-4 text-muted-foreground" />
@@ -485,7 +607,7 @@ function BrowserTab({
         {view.kind === "page" && swBlocked && (
           <div role="alert" className="absolute inset-x-0 top-0 z-10 flex flex-wrap items-center gap-3 border-b border-border bg-card px-4 py-2 text-sm text-card-foreground">
             <span className="flex-1">
-              This site is a proxy itself and needs a background helper that can't run inside Slipstream. Type the site you want straight into the address bar instead.
+              This site is a proxy itself and needs a background helper that can't run inside Deka Browser. Type the site you want straight into the address bar instead.
             </span>
             <button type="button" className="rounded-md bg-primary px-3 py-1 text-primary-foreground" onClick={() => setSwBlocked(false)}>
               Dismiss
