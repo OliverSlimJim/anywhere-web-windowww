@@ -28,7 +28,7 @@ const QUICK_LINKS = [
   { label: "YouTube", url: "https://www.youtube.com", icon: Play },
   { label: "SoundCloud", url: "https://soundcloud.com", icon: Music },
   { label: "Wikipedia", url: "https://www.wikipedia.org", icon: BookOpen },
-  { label: "Reddit", url: "https://www.reddit.com", icon: MessageCircle },
+  { label: "Grok", url: "https://x.com/i/grok", icon: MessageCircle },
   { label: "News", url: "https://news.ycombinator.com", icon: Newspaper },
   { label: "GitHub", url: "https://github.com", icon: Code2 },
 ];
@@ -503,45 +503,12 @@ function BrowserTab({
             allowFullScreen
             onLoad={onFrameLoad}
             sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-presentation allow-pointer-lock allow-orientation-lock"
-            className="h-full w-full border-0 bg-viewport transition-opacity duration-150"
-            style={{ opacity: loading && pending.current ? 0 : 1 }}
+            className="h-full w-full border-0"
           />
         )}
 
-        {view.kind === "yt-home" && (
-          <YouTubePanel
-            key={`yt-${frameKey}`}
-            query={view.q}
-            onOpen={navigate}
-            onFallback={(u) => navigate(FORCE_PREFIX + u)}
-          />
-        )}
-        {view.kind === "yt-video" && (
-          <YouTubePanel
-            key={`ytv-${view.id}-${frameKey}`}
-            videoId={view.id}
-            query=""
-            onOpen={navigate}
-            onFallback={(u) => navigate(FORCE_PREFIX + u)}
-          />
-        )}
-        {view.kind === "sc-home" && (
-          <SoundCloudPanel
-            key={`sc-${frameKey}`}
-            query={view.q}
-            onOpen={navigate}
-            onFallback={(u) => navigate(FORCE_PREFIX + u)}
-          />
-        )}
-        {view.kind === "sc-track" && (
-          <SoundCloudPanel
-            key={`sct-${view.url}-${frameKey}`}
-            trackUrl={view.url}
-            query=""
-            onOpen={navigate}
-            onFallback={(u) => navigate(FORCE_PREFIX + u)}
-          />
-        )}
+        {(view.kind === "yt-home" || view.kind === "yt-video") && <YouTubePanel entry={current} />}
+        {(view.kind === "sc-home" || view.kind === "sc-track") && <SoundCloudPanel entry={current} />}
       </div>
     </div>
   );
