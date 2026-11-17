@@ -9,5 +9,5 @@
 - [x] Light background on YouTube/SoundCloud screens (carried over)
 - [x] Plain HTML sites like piko.com load
 - [ ] CineJoy movie servers (video players) load and play
-- [ ] denisonisd.org: clicking links shows "deploying proxy" and nothing loads
+- [x] denisonisd.org: show a clear message instead of endless "deploying proxy" (its background helper can't run inside Slipstream)
 - [x] TikTok shows 404 (opens, videos and clicks work)

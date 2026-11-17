@@ -197,6 +197,7 @@ function BrowserTab({
   const [frameKey, setFrameKey] = useState(0);
   const [title, setTitle] = useState("");
   const [loading, setLoading] = useState(false);
+  const [swBlocked, setSwBlocked] = useState(false);
   const [engine, setEngine] = useState<Engine>("brave");
   const [addr, setAddr] = useState("");
 
@@ -223,6 +224,7 @@ function BrowserTab({
     if (v.kind === "page") {
       pending.current = true;
       setLoading(true);
+      setSwBlocked(false);
       setTitle("");
       setFrameSrc(toProxyUrl(v.url));
       setFrameKey((k) => k + 1);
@@ -265,7 +267,12 @@ function BrowserTab({
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin) return;
-      const d = e.data as { __px?: number; url?: string; title?: string } | null;
+      const d = e.data as { __px?: number; sw?: number; url?: string; title?: string } | null;
+      if (d && d.__px && d.sw && frameRef.current?.contentWindow) {
+        setSwBlocked(true);
+        setLoading(false);
+        return;
+      }
       if (!d || !d.__px || typeof d.url !== "string") return;
       if (e.source !== frameRef.current?.contentWindow) return;
 
@@ -472,6 +479,17 @@ function BrowserTab({
                 ))}
               </select>
             </label>
+          </div>
+        )}
+
+        {view.kind === "page" && swBlocked && (
+          <div role="alert" className="absolute inset-x-0 top-0 z-10 flex flex-wrap items-center gap-3 border-b border-border bg-card px-4 py-2 text-sm text-card-foreground">
+            <span className="flex-1">
+              This site is a proxy itself and needs a background helper that can't run inside Slipstream. Type the site you want straight into the address bar instead.
+            </span>
+            <button type="button" className="rounded-md bg-primary px-3 py-1 text-primary-foreground" onClick={() => setSwBlocked(false)}>
+              Dismiss
+            </button>
           </div>
         )}
 
