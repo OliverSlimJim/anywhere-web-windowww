@@ -366,10 +366,21 @@ const SOURCE = `(function(){
   try {
     // Background helpers can't run inside the proxy. Let the browser window
     // explain that instead of the page waiting forever without a word.
-    if (navigator.serviceWorker) navigator.serviceWorker.register = function(){
-      try { top.postMessage({ __px: 1, sw: 1 }, location.origin); } catch (e) {}
-      return new Promise(function(){});
-    };
+    // A site's background helper may run, but only inside that site's own
+    // proxied folder: the browser limits its reach to that path.
+    var SWC = navigator.serviceWorker;
+    if (SWC) {
+      var oreg = SWC.register.bind(SWC);
+      SWC.register = function(u, o){
+        var opts = {}; for (var k in (o || {})) opts[k] = o[k];
+        var su = wrap(new URL(String(u), real()).href);
+        if (opts.scope != null) opts.scope = wrap(new URL(String(opts.scope), real()).href);
+        return oreg(su, opts).catch(function(err){
+          try { top.postMessage({ __px: 1, sw: 1 }, location.origin); } catch (e) {}
+          throw err;
+        });
+      };
+    }
   } catch (e) {}
 })();`;
 
@@ -383,6 +394,28 @@ export const WORKER_SHIM = `(function(){
   function enc(s){ return btoa(s).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,''); }
   var O; try { O = dec(e); } catch (x) { return; }
   var REAL = O + (i < 0 ? '/' : m.slice(i)) + self.location.search;
+  var ME = self.location.origin;
+  function unwrap(u){
+    try { var s = String(u), x = s.indexOf(P); if (x < 0 || (x > 0 && s.slice(0, x) !== ME)) return s;
+      var r = s.slice(x + P.length), j = r.indexOf('/'), q = r.indexOf('?');
+      var en = r.slice(0, j < 0 ? (q < 0 ? r.length : q) : j);
+      return dec(en) + (j < 0 ? '/' + (q < 0 ? '' : r.slice(q)) : r.slice(j));
+    } catch (x2) { return String(u); }
+  }
+  // Scripts inside the helper see the real site's address.
+  var RL = new URL(REAL); try { Object.defineProperty(self, '__pxLoc', { configurable: true, get: function(){ return RL; } }); } catch (x) {}
+  try { Object.defineProperty(self, 'location', { configurable: true, get: function(){ return RL; } }); } catch (x) {}
+  if (self.FetchEvent) { var rd = Object.getOwnPropertyDescriptor(FetchEvent.prototype, 'request');
+    if (rd && rd.get) Object.defineProperty(FetchEvent.prototype, 'request', { configurable: true, get: function(){
+      var r = rd.get.call(this); if (this.__pxR) return this.__pxR;
+      var real = unwrap(r.url); if (real === r.url) return r;
+      var nr; try { nr = new Request(real, r.mode === 'navigate' ? { method: r.method, headers: r.headers, credentials: r.credentials, redirect: 'manual' } : r); } catch (x) { nr = r; }
+      try { Object.defineProperty(nr, '__pxOrig', { value: r }); } catch (x) {}
+      this.__pxR = nr; return nr;
+    } }); }
+  if (self.Clients) { var om = Clients.prototype.matchAll; if (om) Clients.prototype.matchAll = function(){
+    return om.apply(this, arguments).then(function(list){ return list.map(function(c){
+      try { Object.defineProperty(c, 'url', { value: unwrap(c.url) }); } catch (x) {} return c; }); }); }; }
   function wrap(u){
     try {
       var s = String(u);
@@ -395,7 +428,9 @@ export const WORKER_SHIM = `(function(){
   }
   var of = self.fetch;
   if (of) self.fetch = function(a, o){
-    try { if (typeof a === 'string' || a instanceof URL) a = wrap(a); else if (a && a.url) a = new Request(wrap(a.url), a); } catch (x) {}
+    try { if (typeof a === 'string' || a instanceof URL) a = wrap(a);
+      else if (a && a.url) { var w = wrap(a.url);
+        try { a = new Request(w, a); } catch (x) { a = new Request(w, { method: a.method, headers: a.headers, credentials: 'include', redirect: 'manual' }); } } } catch (x) {}
     return of.call(self, a, o);
   };
   if (self.XMLHttpRequest) { var ox = XMLHttpRequest.prototype.open;

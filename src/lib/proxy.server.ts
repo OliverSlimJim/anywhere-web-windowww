@@ -2,7 +2,7 @@
 // anything that would reveal or block the proxy, and rewrites the content so
 // every follow-up request also goes through /api/public/p/.
 import { isAllowedTarget } from "./proxy-guard";
-import { clientScript } from "./proxy-client-script";
+import { WORKER_SHIM, clientScript } from "./proxy-client-script";
 import { rewriteCss, rewriteM3u8, rewritePage, rewriteScriptFile, rewriteUrl } from "./proxy-rewrite";
 import { PROXY_PREFIX, decodeOrigin, fromProxyPath } from "./proxy-url";
 
@@ -166,7 +166,6 @@ export async function handleProxy(request: Request): Promise<Response> {
     return errorPage("The site didn't respond. It may be down or may block this kind of request.", 502);
   }
 
-  if (target.pathname.includes("/api/search/general/full")) console.log("TTDBG", target.href.slice(0,120), JSON.stringify([...upstream.headers]));
   const out = new Headers();
   for (const name of COPY_HEADERS) {
     const v = upstream.headers.get(name);
@@ -203,6 +202,13 @@ export async function handleProxy(request: Request): Promise<Response> {
   if (type.includes("text/css")) {
     out.set("content-type", "text/css; charset=utf-8");
     return new Response(rewriteCss(await upstream.text(), target.href), {
+      status: upstream.status,
+      headers: out,
+    });
+  }
+  if (/^(serviceworker|worker|sharedworker)$/.test(dest) && /javascript|ecmascript/.test(type)) {
+    out.set("content-type", "text/javascript; charset=utf-8");
+    return new Response(WORKER_SHIM + "\n" + rewriteScriptFile(await upstream.text()), {
       status: upstream.status,
       headers: out,
     });
