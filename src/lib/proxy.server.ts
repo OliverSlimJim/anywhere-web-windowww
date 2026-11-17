@@ -198,7 +198,9 @@ export async function handleProxy(request: Request): Promise<Response> {
     // break startup. Keep URL/asset rewriting and the proxy helper, but leave
     // its inline JavaScript unchanged.
     const html = target.hostname === "search.brave.com"
-      ? rewriteHtml(text, target.href, clientScript(prefix))
+      // Brave's app conflicts with the injected global navigation/network shim.
+      // Keep static URL/asset rewriting, but don't patch its runtime while testing stability.
+      ? rewriteHtml(text, target.href, "")
       : rewritePage(text, target.href, clientScript(prefix));
     return new Response(html, { status: upstream.status, headers: out });
   }
