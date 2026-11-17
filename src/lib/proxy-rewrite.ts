@@ -138,7 +138,7 @@ export function rewriteHtml(html: string, pageUrl: string, inject: string): stri
 
 // ---- script rewriting ----
 // Sites read `location` to decide what page they are on. Inside the proxy the
-// real address is hidden behind /api/public/p/..., so we point those reads at
+// real address is hidden behind /api/public/view/..., so we point those reads at
 // `__pxL`, a stand-in that reports (and navigates to) the real address.
 const LOC_PROPS =
   "href|pathname|search|hash|host|hostname|origin|protocol|port|assign|replace|reload|toString|ancestorOrigins";

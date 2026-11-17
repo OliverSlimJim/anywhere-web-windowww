@@ -4,7 +4,7 @@
 // which page it is showing.
 const SOURCE = `(function(){
   if (window.__px) return; window.__px = 1;
-  var P = '/api/public/p/';
+  var P = '/api/public/view/';
   if (location.pathname.indexOf(P) !== 0) return;
   var m = location.pathname.slice(P.length);
   var slash = m.indexOf('/');
@@ -387,7 +387,7 @@ const SOURCE = `(function(){
 // Prepended to worker scripts (they run without the page helper above).
 export const WORKER_SHIM = `(function(){
   if (self.__pxW) return; self.__pxW = 1;
-  var P = '/api/public/p/', lp = self.location.pathname;
+  var P = '/api/public/view/', lp = self.location.pathname;
   if (lp.indexOf(P) !== 0) return;
   var m = lp.slice(P.length), i = m.indexOf('/'), e = i < 0 ? m : m.slice(0, i);
   function dec(s){ s = s.replace(/-/g,'+').replace(/_/g,'/'); while (s.length % 4) s += '='; return atob(s); }

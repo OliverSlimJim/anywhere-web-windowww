@@ -8,7 +8,7 @@ import { fromProxyPath, resolveInput, toProxyUrl } from "@/lib/proxy-url";
 describe("proxy addresses", () => {
   it("round-trips a URL without showing the site name in plain text", () => {
     const p = toProxyUrl("https://example.com/a/b?x=1");
-    expect(p.startsWith("/api/public/p/")).toBe(true);
+    expect(p.startsWith("/api/public/view/")).toBe(true);
     expect(p).not.toContain("example.com");
     expect(fromProxyPath(p.split("?")[0] ?? "", "?x=1")).toBe("https://example.com/a/b?x=1");
   });

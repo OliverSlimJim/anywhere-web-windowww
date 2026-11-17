@@ -1,6 +1,6 @@
 // Server-side proxy handler. Fetches pages on behalf of the visitor, strips
 // anything that would reveal or block the proxy, and rewrites the content so
-// every follow-up request also goes through /api/public/p/.
+// every follow-up request also goes through /api/public/view/.
 import { isAllowedTarget } from "./proxy-guard";
 import { WORKER_SHIM, clientScript } from "./proxy-client-script";
 import { rewriteCss, rewriteM3u8, rewritePage, rewriteScriptFile, rewriteUrl } from "./proxy-rewrite";

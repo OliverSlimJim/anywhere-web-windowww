@@ -8,7 +8,7 @@ const run = async ({ request }: { request: Request }) => {
   return handleProxy(request);
 };
 
-export const Route = createFileRoute("/api/public/p/$")({
+export const Route = createFileRoute("/api/public/view/$")({
   server: {
     handlers: {
       GET: run,

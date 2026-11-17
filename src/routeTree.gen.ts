@@ -10,43 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ApiPublicPSplatRouteImport } from './routes/api/public/p.$'
+import { Route as ApiPublicViewSplatRouteImport } from './routes/api/public/view.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicPSplatRoute = ApiPublicPSplatRouteImport.update({
-  id: '/api/public/p/$',
-  path: '/api/public/p/$',
+const ApiPublicViewSplatRoute = ApiPublicViewSplatRouteImport.update({
+  id: '/api/public/view/$',
+  path: '/api/public/view/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/api/public/p/$': typeof ApiPublicPSplatRoute
+  '/api/public/view/$': typeof ApiPublicViewSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/api/public/p/$': typeof ApiPublicPSplatRoute
+  '/api/public/view/$': typeof ApiPublicViewSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/api/public/p/$': typeof ApiPublicPSplatRoute
+  '/api/public/view/$': typeof ApiPublicViewSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/public/p/$'
+  fullPaths: '/' | '/api/public/view/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/public/p/$'
-  id: '__root__' | '/' | '/api/public/p/$'
+  to: '/' | '/api/public/view/$'
+  id: '__root__' | '/' | '/api/public/view/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ApiPublicPSplatRoute: typeof ApiPublicPSplatRoute
+  ApiPublicViewSplatRoute: typeof ApiPublicViewSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,11 +58,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/p/$': {
-      id: '/api/public/p/$'
-      path: '/api/public/p/$'
-      fullPath: '/api/public/p/$'
-      preLoaderRoute: typeof ApiPublicPSplatRouteImport
+    '/api/public/view/$': {
+      id: '/api/public/view/$'
+      path: '/api/public/view/$'
+      fullPath: '/api/public/view/$'
+      preLoaderRoute: typeof ApiPublicViewSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -70,7 +70,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ApiPublicPSplatRoute: ApiPublicPSplatRoute,
+  ApiPublicViewSplatRoute: ApiPublicViewSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

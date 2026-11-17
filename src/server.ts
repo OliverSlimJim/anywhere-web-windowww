@@ -44,7 +44,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-const PROXY_PREFIX = "/api/public/p/";
+const PROXY_PREFIX = "/api/public/view/";
 
 // A proxied page sometimes asks for "/something" in a way the proxy couldn't
 // rewrite, which would land on this site instead of the real one. The referer

@@ -1,9 +1,9 @@
 // Shared (browser + server) helpers for the built-in proxy.
-// A proxied address looks like /api/public/p/<encoded origin>/<path>?<query>
+// A proxied address looks like /api/public/view/<encoded origin>/<path>?<query>
 // so relative links inside a page keep resolving naturally, and the real
 // site name is never shown in plain text in requests.
 
-export const PROXY_PREFIX = "/api/public/p/";
+export const PROXY_PREFIX = "/api/public/view/";
 
 function b64e(s: string): string {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
