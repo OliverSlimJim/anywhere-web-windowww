@@ -29,6 +29,8 @@ const SOURCE = `(function(){
       return P + enc(a.origin) + a.pathname + a.search + a.hash;
     } catch (e) { return u; }
   }
+  // Proxy address -> the real address it stands for (used by getters, so
+  // scripts that read link targets see the real site, not this one).
   function unwrap(u){
     try {
       if (u == null) return u;
@@ -43,6 +45,7 @@ const SOURCE = `(function(){
   }
   try { window.__pxO = ORIGIN; window.__pxU = unwrap; } catch (e) {}
 
+  // ---- cookies set by scripts are stored under this site's own prefix ----
   var CP = '__PXCP__';
   try {
     var cd = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
@@ -62,6 +65,7 @@ const SOURCE = `(function(){
     });
   } catch (e) {}
 
+  // ---- stand-in for window.location that reports the real address ----
   function here(){ return location.pathname + location.search + location.hash; }
   function mkLoc(ignoreSame){
     function nav(u, rep){
@@ -93,6 +97,8 @@ const SOURCE = `(function(){
   [window, document].forEach(function(o){
     try { Object.defineProperty(o, '__pxL', { configurable: false, get: function(){ return LOC.L; }, set: function(v){ LOC.nav(v); } }); } catch (e) {}
   });
+  // Rewritten scripts read \`x.location\` as \`x.__pxLoc\`: this page's window and
+  // document answer with the stand-in, every other object with its own .location.
   function defLoc(W){
     try {
       var OP = W.Object.prototype;
@@ -117,6 +123,7 @@ const SOURCE = `(function(){
   try { Object.defineProperty(document, 'URL', { configurable: true, get: real }); } catch (e) {}
   try { Object.defineProperty(document, 'documentURI', { configurable: true, get: real }); } catch (e) {}
   try { Object.defineProperty(window, 'origin', { configurable: true, get: function(){ return ORIGIN; } }); } catch (e) {}
+  // Routers resolve links against document.baseURI and compare origins.
   try {
     var bd = Object.getOwnPropertyDescriptor(Node.prototype, 'baseURI');
     if (bd && bd.get) Object.defineProperty(Node.prototype, 'baseURI', { configurable: true,
@@ -127,6 +134,7 @@ const SOURCE = `(function(){
     if (rd && rd.get) Object.defineProperty(document, 'referrer', { configurable: true,
       get: function(){
         var r = unwrap(rd.get.call(document)) || '';
+        // The browser window itself is not a page the site should know about.
         try { if (new URL(r).origin === location.origin) return ''; } catch (e) {}
         return r;
       } });
@@ -139,6 +147,9 @@ const SOURCE = `(function(){
     } catch (e) {}
   });
 
+  // ---- requests made by scripts ----
+  // Also applied to blank frames the page creates: some sites borrow a clean
+  // fetch from one, which would otherwise skip the proxy.
   function patchNet(W){
     try {
       if (!W || W.__pxN) return; W.__pxN = 1;
@@ -166,6 +177,8 @@ const SOURCE = `(function(){
     W.prototype = O.prototype;
     try { window[n] = W; } catch (e) {}
   });
+  // Pop-ups open in a new Slipstream tab in the background instead of
+  // replacing this page (free movie sites open an ad on the first click).
   var lastOpen = 0;
   function openTab(u){
     try {
@@ -190,6 +203,7 @@ const SOURCE = `(function(){
     return stub;
   };
 
+  // ---- attributes set by scripts ----
   var sa = Element.prototype.setAttribute;
   Element.prototype.setAttribute = function(n, v){
     var l = String(n).toLowerCase();
@@ -211,6 +225,7 @@ const SOURCE = `(function(){
       });
     } catch (e) {}
   });
+  // Link parts (a.pathname, a.host ...) should describe the real address too.
   [HTMLAnchorElement, HTMLAreaElement].forEach(function(C){
     ['origin','protocol','host','hostname','port','pathname','search','hash'].forEach(function(k){
       try {
@@ -229,6 +244,7 @@ const SOURCE = `(function(){
     });
   });
 
+  // ---- live connections (chat, games, streaming) ----
   var OWS = window.WebSocket;
   if (OWS) {
     var WS = function(u, pr){
@@ -262,6 +278,7 @@ const SOURCE = `(function(){
     } catch (e) {}
   });
 
+  // Fix elements added with innerHTML and similar, which skip the hooks above.
   function fixEl(el){
     if (!el || el.nodeType !== 1) return;
     ['src','href','action','poster'].forEach(function(a){
@@ -288,12 +305,14 @@ const SOURCE = `(function(){
     }).observe(document, { childList: true, subtree: true });
   } catch (e) {}
 
+  // Last-moment fix for clicked links and submitted forms.
   window.addEventListener('click', function(e){
     var a = e.target && e.target.closest ? e.target.closest('a[href],area[href]') : null;
     if (a) fixEl(a);
   }, true);
   window.addEventListener('submit', function(e){ if (e.target) fixEl(e.target); }, true);
 
+  // ---- messages between frames ----
   var opm = window.postMessage;
   window.postMessage = function(msg, t, x){
     if (typeof t === 'string' && t !== '*' && t !== '/') t = '*';
@@ -312,9 +331,11 @@ const SOURCE = `(function(){
     });
   } catch (e) {}
 
+  // ---- history + reporting back to the browser window ----
   function notify(){
     try { parent.postMessage({ __px: 1, url: real(), title: document.title }, location.origin); } catch (e) {}
   }
+  // Tell the browser window a new page is on its way so it can show progress.
   addEventListener('pagehide', function(){ try { parent.postMessage({ __px: 1, loading: 1 }, location.origin); } catch (e) {} });
   ['pushState','replaceState'].forEach(function(k){
     var o = history[k];
@@ -325,23 +346,14 @@ const SOURCE = `(function(){
       return r;
     };
   });
+  // Some sites (Bing) keep results hidden until they see the mouse move.
   addEventListener('DOMContentLoaded', function(){
     try {
       document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 10, clientY: 10 }));
-      document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 40, clientY: 40 }));
-      var host = '';
-      try { host = new URL(ORIGIN).hostname; } catch (e) {}
-      if (/(^|\\.)bing\\.com$/.test(host)) {
+      if (/(^|\.)bing\.com$/.test(new URL(ORIGIN).hostname)) {
         var st = document.createElement('style');
-        st.textContent = '#b_content,#b_results,#b_header{visibility:visible!important;opacity:1!important}';
+        st.textContent = '#b_content,#b_results{visibility:visible!important;opacity:1!important}';
         document.head && document.head.appendChild(st);
-      } else if (host.indexOf('search.brave.com') >= 0 || host === 'brave.com') {
-        var st2 = document.createElement('style');
-        st2.textContent = 'main,[role=main],#results,.results{visibility:visible!important;opacity:1!important}';
-        document.head && document.head.appendChild(st2);
-        var reloads = 0;
-        var rr = LOC.L.reload;
-        LOC.L.reload = function(){ if (reloads++ > 2) return; try { rr.call(LOC.L); } catch (e) {} };
       }
     } catch (e) {}
   });
@@ -352,6 +364,10 @@ const SOURCE = `(function(){
   var last = '';
   setInterval(function(){ var k = real() + '|' + document.title; if (k !== last) { last = k; notify(); } }, 1000);
   try {
+    // Background helpers can't run inside the proxy. Let the browser window
+    // explain that instead of the page waiting forever without a word.
+    // A site's background helper may run, but only inside that site's own
+    // proxied folder: the browser limits its reach to that path.
     var SWC = navigator.serviceWorker;
     if (SWC) {
       var oreg = SWC.register.bind(SWC);
@@ -366,8 +382,9 @@ const SOURCE = `(function(){
       };
     }
   } catch (e) {}
-})();
+})();`;
 
+// Prepended to worker scripts (they run without the page helper above).
 export const WORKER_SHIM = `(function(){
   if (self.__pxW) return; self.__pxW = 1;
   var P = '/api/public/view/', lp = self.location.pathname;
@@ -378,16 +395,61 @@ export const WORKER_SHIM = `(function(){
   var O; try { O = dec(e); } catch (x) { return; }
   var REAL = O + (i < 0 ? '/' : m.slice(i)) + self.location.search;
   var ME = self.location.origin;
-  try { self.__pxL = self.location; self.__pxT = self.location; } catch (x) {}
-  var of = self.fetch;
-  if (of) self.fetch = function(i, o){
+  function unwrap(u){
+    try { var s = String(u), x = s.indexOf(P); if (x < 0 || (x > 0 && s.slice(0, x) !== ME)) return s;
+      var r = s.slice(x + P.length), j = r.indexOf('/'), q = r.indexOf('?');
+      var en = r.slice(0, j < 0 ? (q < 0 ? r.length : q) : j);
+      return dec(en) + (j < 0 ? '/' + (q < 0 ? '' : r.slice(q)) : r.slice(j));
+    } catch (x2) { return String(u); }
+  }
+  // Scripts inside the helper see the real site's address.
+  var RL = new URL(REAL); try { Object.defineProperty(self, '__pxLoc', { configurable: true, get: function(){ return RL; } }); } catch (x) {}
+  try { Object.defineProperty(self, 'location', { configurable: true, get: function(){ return RL; } }); } catch (x) {}
+  if (self.FetchEvent) { var rd = Object.getOwnPropertyDescriptor(FetchEvent.prototype, 'request');
+    if (rd && rd.get) Object.defineProperty(FetchEvent.prototype, 'request', { configurable: true, get: function(){
+      var r = rd.get.call(this); if (this.__pxR) return this.__pxR;
+      var real = unwrap(r.url); if (real === r.url) return r;
+      var nr; try { nr = new Request(real, r.mode === 'navigate' ? { method: r.method, headers: r.headers, credentials: r.credentials, redirect: 'manual' } : r); } catch (x) { nr = r; }
+      try { Object.defineProperty(nr, '__pxOrig', { value: r }); } catch (x) {}
+      this.__pxR = nr; return nr;
+    } }); }
+  if (self.Clients) { var om = Clients.prototype.matchAll; if (om) Clients.prototype.matchAll = function(){
+    return om.apply(this, arguments).then(function(list){ return list.map(function(c){
+      try { Object.defineProperty(c, 'url', { value: unwrap(c.url) }); } catch (x) {} return c; }); }); }; }
+  function wrap(u){
     try {
-      if (typeof i === 'string') i = (function(u){ try { var a = new URL(u, REAL); return P + enc(a.origin) + a.pathname + a.search; } catch (e) { return u; } })(i);
-    } catch (e) {}
-    return of.call(self, i, o);
+      var s = String(u);
+      if (!s || /^(data|blob):/i.test(s) || s.indexOf(P) === 0 || s.indexOf(self.location.origin + P) === 0) return u;
+      var a = new URL(s, REAL);
+      if (a.protocol !== 'http:' && a.protocol !== 'https:') return u;
+      if (a.origin === self.location.origin) a = new URL(a.pathname + a.search, O);
+      return P + enc(a.origin) + a.pathname + a.search;
+    } catch (x) { return u; }
+  }
+  var of = self.fetch;
+  if (of) self.fetch = function(a, o){
+    try { if (typeof a === 'string' || a instanceof URL) a = wrap(a);
+      else if (a && a.url) { var w = wrap(a.url);
+        try { a = new Request(w, a); } catch (x) { a = new Request(w, { method: a.method, headers: a.headers, credentials: 'include', redirect: 'manual' }); } } } catch (x) {}
+    return of.call(self, a, o);
   };
-})();
+  if (self.XMLHttpRequest) { var ox = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function(){ arguments[1] = wrap(arguments[1]); return ox.apply(this, arguments); }; }
+  if (self.importScripts) { var oi = self.importScripts;
+    self.importScripts = function(){ return oi.apply(self, Array.prototype.map.call(arguments, wrap)); }; }
+  var OWS = self.WebSocket;
+  if (OWS) { var WS = function(u, pr){
+      var s = String(u);
+      try { var a = new URL(s, REAL.replace(/^http/, 'ws'));
+        if (a.protocol === 'ws:' || a.protocol === 'wss:')
+          s = (self.location.protocol === 'https:' ? 'wss://' : 'ws://') + self.location.host + P + enc(a.protocol + '//' + a.host) + a.pathname + a.search;
+      } catch (x) {}
+      return pr === undefined ? new OWS(s) : new OWS(s, pr);
+    };
+    WS.prototype = OWS.prototype; try { self.WebSocket = WS; } catch (x) {} }
+})();`;
 
+/** The helper script for one page. `cookiePrefix` keeps each website's cookies apart. */
 export function clientScript(cookiePrefix: string): string {
-  return '<script>' + SOURCE.replace('__PXCP__', cookiePrefix.replace(/[^\\w]/g, '')) + '</script>';
+  return `<script>${SOURCE.replace("__PXCP__", cookiePrefix.replace(/[^\w]/g, ""))}</script>`;
 }
