@@ -3,7 +3,7 @@
 // every follow-up request also goes through /api/public/view/.
 import { isAllowedTarget } from "./proxy-guard";
 import { WORKER_SHIM, clientScript } from "./proxy-client-script";
-import { rewriteCss, rewriteM3u8, rewritePage, rewriteScriptFile, rewriteUrl } from "./proxy-rewrite";
+import { rewriteCss, rewriteHtml, rewriteM3u8, rewritePage, rewriteScriptFile, rewriteUrl } from "./proxy-rewrite";
 import { PROXY_PREFIX, decodeOrigin, fromProxyPath } from "./proxy-url";
 
 const UA =
@@ -194,10 +194,13 @@ export async function handleProxy(request: Request): Promise<Response> {
   if (type.includes("text/html") || type.includes("application/xhtml")) {
     const text = await upstream.text();
     out.set("content-type", "text/html; charset=utf-8");
-    return new Response(rewritePage(text, target.href, clientScript(prefix)), {
-      status: upstream.status,
-      headers: out,
-    });
+    // Brave Search is a complex SPA; rewriting its own location references can
+    // break startup. Keep URL/asset rewriting and the proxy helper, but leave
+    // its inline JavaScript unchanged.
+    const html = target.hostname === "search.brave.com"
+      ? rewriteHtml(text, target.href, clientScript(prefix))
+      : rewritePage(text, target.href, clientScript(prefix));
+    return new Response(html, { status: upstream.status, headers: out });
   }
   if (type.includes("text/css")) {
     out.set("content-type", "text/css; charset=utf-8");
@@ -214,6 +217,16 @@ export async function handleProxy(request: Request): Promise<Response> {
     });
   }
   if (dest === "script" && /javascript|ecmascript/.test(type)) {
+    // Don't transform scripts used by Brave Search: its app bundles can depend
+    // on exact browser semantics and may crash if location references change.
+    const ref = realReferer(request);
+    let fromBraveSearch = target.hostname === "search.brave.com";
+    if (!fromBraveSearch && ref) {
+      try { fromBraveSearch = new URL(ref).hostname === "search.brave.com"; } catch { /* ignore */ }
+    }
+    if (fromBraveSearch) {
+      return new Response(upstream.body, { status: upstream.status, headers: out });
+    }
     return new Response(rewriteScriptFile(await upstream.text()), {
       status: upstream.status,
       headers: out,
