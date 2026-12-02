@@ -32,7 +32,7 @@ const SOURCE = `(function(){
       } else break;
       if (!target) break;
       target = target.trim();
-      if (!/^https?:\/\//i.test(target)) {
+      if (target.indexOf('http://') !== 0 && target.indexOf('https://') !== 0) {
         try { target = decodeURIComponent(target); } catch (e) {}
       }
       try {
@@ -400,22 +400,23 @@ const SOURCE = `(function(){
   var last = '';
   setInterval(function(){ var k = real() + '|' + document.title; if (k !== last) { last = k; notify(); } }, 1000);
   try {
-    // Background helpers can't run inside the proxy. Let the browser window
-    // explain that instead of the page waiting forever without a word.
-    // A site's background helper may run, but only inside that site's own
-    // proxied folder: the browser limits its reach to that path.
+    // Service-worker scripts must not redirect. Resolve script and scope
+    // directly to this site's proxy endpoint before calling the native API.
     var SWC = navigator.serviceWorker;
-    if (SWC) {
-      var oreg = SWC.register.bind(SWC);
-      SWC.register = function(u, o){
+    var SWP = window.ServiceWorkerContainer && window.ServiceWorkerContainer.prototype;
+    if (SWC && SWP && typeof SWP.register === 'function' && !SWP.register.__pxWrapped) {
+      var oreg = SWP.register;
+      var patchedRegister = function(u, o){
         var opts = {}; for (var k in (o || {})) opts[k] = o[k];
         var su = wrap(new URL(String(u), real()).href);
         if (opts.scope != null) opts.scope = wrap(new URL(String(opts.scope), real()).href);
-        return oreg(su, opts).catch(function(err){
+        return oreg.call(this, su, opts).catch(function(err){
           try { top.postMessage({ __px: 1, sw: 1 }, location.origin); } catch (e) {}
           throw err;
         });
       };
+      patchedRegister.__pxWrapped = true;
+      SWP.register = patchedRegister;
     }
   } catch (e) {}
 })();`;
