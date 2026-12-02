@@ -119,89 +119,63 @@ const SOURCE = `(function(){
     if (cdd && cdd.get) Object.defineProperty(HTMLIFrameElement.prototype, 'contentDocument', { configurable: true, enumerable: cdd.enumerable,
       get: function(){ var d = cdd.get.call(this); if (d) adopt(d.defaultView); return d; } });
   } catch (e) {}
-  try { Object.defineProperty(window, '__pxT', { configurable: false, get: function(){ return TOP.L; }, set: function(v){ TOP.nav(v); } }); } catch (e) {}
-  try { Object.defineProperty(document, 'URL', { configurable: true, get: real }); } catch (e) {}
-  try { Object.defineProperty(document, 'documentURI', { configurable: true, get: real }); } catch (e) {}
-  try { Object.defineProperty(window, 'origin', { configurable: true, get: function(){ return ORIGIN; } }); } catch (e) {}
-  // Routers resolve links against document.baseURI and compare origins.
-  try {
-    var bd = Object.getOwnPropertyDescriptor(Node.prototype, 'baseURI');
-    if (bd && bd.get) Object.defineProperty(Node.prototype, 'baseURI', { configurable: true,
-      get: function(){ return unwrap(bd.get.call(this)); } });
-  } catch (e) {}
-  try {
-    var rd = Object.getOwnPropertyDescriptor(Document.prototype, 'referrer');
-    if (rd && rd.get) Object.defineProperty(document, 'referrer', { configurable: true,
-      get: function(){
-        var r = unwrap(rd.get.call(document)) || '';
-        // The browser window itself is not a page the site should know about.
-        try { if (new URL(r).origin === location.origin) return ''; } catch (e) {}
-        return r;
-      } });
-  } catch (e) {}
-  [[Response.prototype, 'url'], [XMLHttpRequest.prototype, 'responseURL']].forEach(function(p){
-    try {
-      var d = Object.getOwnPropertyDescriptor(p[0], p[1]);
-      if (d && d.get) Object.defineProperty(p[0], p[1], { configurable: true, enumerable: d.enumerable,
-        get: function(){ return unwrap(d.get.call(this)); } });
-    } catch (e) {}
-  });
 
-  // ---- requests made by scripts ----
-  // Also applied to blank frames the page creates: some sites borrow a clean
-  // fetch from one, which would otherwise skip the proxy.
-  function patchNet(W){
+  function adopt(W){
+    if (!W || W.__px) return; try { W.__px = 1; } catch (e) { return; }
+    try { W.__pxO = ORIGIN; W.__pxU = unwrap; } catch (e) {}
     try {
-      if (!W || W.__pxN) return; W.__pxN = 1;
-      var of = W.fetch;
-      if (of) W.fetch = function(i, o){
-        try {
-          if (typeof i === 'string' || (W.URL && i instanceof W.URL)) i = wrap(i);
-          else if (i && i.url) i = new W.Request(wrap(i.url), i);
-        } catch (e) {}
-        return of.call(W, i, o);
-      };
-      var ox = W.XMLHttpRequest && W.XMLHttpRequest.prototype.open;
-      if (ox) W.XMLHttpRequest.prototype.open = function(){ arguments[1] = wrap(arguments[1]); return ox.apply(this, arguments); };
-      var sb = W.navigator.sendBeacon;
-      if (sb) W.navigator.sendBeacon = function(u, d){ return sb.call(W.navigator, wrap(u), d); };
+      Object.defineProperty(W, '__pxLoc', { configurable: false, get: function(){ return LOC.L; }, set: function(v){ LOC.nav(v); } });
     } catch (e) {}
   }
-  patchNet(window);
-  function adopt(w){
-    try { if (w && !w.__px && w !== window) { defLoc(w); patchNet(w); } } catch (e) {}
-  }
-  ['Worker','SharedWorker','EventSource'].forEach(function(n){
+
+  // ---- fetch / XHR / WebSocket / EventSource go through the proxy ----
+  var ofetch = window.fetch;
+  window.fetch = function(i, n){
+    try {
+      if (typeof i === 'string') i = wrap(i);
+      else if (i && typeof i.url === 'string') i = new Request(wrap(i.url), i);
+    } catch (e) {}
+    return ofetch.call(this, i, n);
+  };
+  try {
+    var ox = window.XMLHttpRequest && window.XMLHttpRequest.prototype.open;
+    if (ox) window.XMLHttpRequest.prototype.open = function(){ arguments[1] = wrap(arguments[1]); return ox.apply(this, arguments); };
+  } catch (e) {}
+  ['EventSource','WebSocket'].forEach(function(n){
     var O = window[n]; if (!O) return;
     var W = function(u, o){ return new O(wrap(u), o); };
     W.prototype = O.prototype;
     try { window[n] = W; } catch (e) {}
   });
-  // Pop-ups open in a new Slipstream tab in the background instead of
-  // replacing this page (free movie sites open an ad on the first click).
+  // Never open a real browser tab/window. All "new tab" intents become an
+  // internal proxy tab via postMessage to the outer Slipstream UI.
   var lastOpen = 0;
   function openTab(u){
     try {
       var s = String(u == null ? '' : u);
-      if (!s || /^(about|javascript):/i.test(s)) return false;
+      if (!s || /^(about|javascript|data|blob):/i.test(s)) return false;
       var href = new URL(unwrap(s), real()).href;
       if (!/^https?:/i.test(href)) return false;
+      // Require a user gesture when the browser exposes it (blocks ad spam).
       var ua = navigator.userActivation;
       if (ua && !ua.isActive) return false;
-      var now = Date.now(); if (now - lastOpen < 800) return false; lastOpen = now;
-      top.postMessage({ __px: 1, open: href }, location.origin);
+      var now = Date.now(); if (now - lastOpen < 600) return false; lastOpen = now;
+      try { top.postMessage({ __px: 1, open: href }, location.origin); } catch (e) {}
       return true;
     } catch (e) { return false; }
   }
+  // Replace window.open entirely — never call the real one.
   window.open = function(u){
     var sent = openTab(u);
-    var stub = { closed: false, opener: window, name: '', document: null,
-      close: function(){ stub.closed = true; }, focus: function(){}, blur: function(){}, postMessage: function(){} };
+    var stub = { closed: false, opener: window, name: '', document: null, frames: [], length: 0,
+      close: function(){ stub.closed = true; }, focus: function(){}, blur: function(){}, postMessage: function(){},
+      moveTo: function(){}, moveBy: function(){}, resizeTo: function(){}, resizeBy: function(){} };
     stub.location = { assign: function(v){ if (!sent) sent = openTab(v); }, replace: function(v){ if (!sent) sent = openTab(v); }, reload: function(){} };
     Object.defineProperty(stub.location, 'href', { get: function(){ return 'about:blank'; }, set: function(v){ if (!sent) sent = openTab(v); } });
     Object.defineProperty(stub, '__pxLoc', { get: function(){ return stub.location; }, set: function(v){ if (!sent) sent = openTab(v); } });
     return stub;
   };
+  try { if (window.showModalDialog) window.showModalDialog = function(){ return undefined; }; } catch (e) {}
 
   // ---- attributes set by scripts ----
   var sa = Element.prototype.setAttribute;
@@ -220,53 +194,23 @@ const SOURCE = `(function(){
       if (!d || !d.set) return;
       Object.defineProperty(p[0].prototype, p[1], {
         enumerable: d.enumerable, configurable: true,
-        get: function(){ return unwrap(d.get.call(this)); },
+        get: d.get,
         set: function(v){ d.set.call(this, wrap(v)); }
       });
     } catch (e) {}
   });
-  // Link parts (a.pathname, a.host ...) should describe the real address too.
-  [HTMLAnchorElement, HTMLAreaElement].forEach(function(C){
-    ['origin','protocol','host','hostname','port','pathname','search','hash'].forEach(function(k){
-      try {
-        var d = Object.getOwnPropertyDescriptor(C.prototype, k);
-        if (!d || !d.get) return;
-        Object.defineProperty(C.prototype, k, { configurable: true, enumerable: d.enumerable,
-          get: function(){
-            if (this.getAttribute('href') == null) return d.get.call(this);
-            try { return new URL(this.href)[k]; } catch (e) { return d.get.call(this); }
-          },
-          set: d.set ? function(v){
-            try { var u = new URL(this.href); u[k] = v; this.href = u.href; } catch (e) { d.set.call(this, v); }
-          } : undefined
-        });
-      } catch (e) {}
-    });
-  });
-
-  // ---- live connections (chat, games, streaming) ----
-  var OWS = window.WebSocket;
-  if (OWS) {
-    var WS = function(u, pr){
-      var s = String(u);
-      try {
-        var a = new URL(s, real().replace(/^http/, 'ws'));
-        if (a.protocol === 'ws:' || a.protocol === 'wss:') {
-          if (a.host === location.host) a = new URL(a.pathname + a.search, ORIGIN.replace(/^http/, 'ws'));
-          s = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + P + enc(a.protocol + '//' + a.host) + a.pathname + a.search;
-        }
-      } catch (e) {}
-      return pr === undefined ? new OWS(s) : new OWS(s, pr);
-    };
-    WS.prototype = OWS.prototype;
-    ['CONNECTING','OPEN','CLOSING','CLOSED'].forEach(function(k){ WS[k] = OWS[k]; });
-    try {
-      var wd = Object.getOwnPropertyDescriptor(OWS.prototype, 'url');
-      if (wd && wd.get) Object.defineProperty(OWS.prototype, 'url', { configurable: true,
-        get: function(){ var r = unwrap(String(wd.get.call(this)).replace(/^ws/, 'http')); return String(r).replace(/^http/, 'ws'); } });
-    } catch (e) {}
-    try { window.WebSocket = WS; } catch (e) {}
-  }
+  try {
+    var WS = window.WebSocket;
+    if (WS) {
+      var OWS = WS;
+      window.WebSocket = function(u, p){ return new OWS(wrap(u), p); };
+      window.WebSocket.prototype = OWS.prototype;
+      window.WebSocket.CONNECTING = OWS.CONNECTING;
+      window.WebSocket.OPEN = OWS.OPEN;
+      window.WebSocket.CLOSING = OWS.CLOSING;
+      window.WebSocket.CLOSED = OWS.CLOSED;
+    }
+  } catch (e) {}
   [HTMLAnchorElement, HTMLFormElement].forEach(function(C){
     try {
       var d = Object.getOwnPropertyDescriptor(C.prototype, 'target');
@@ -306,11 +250,38 @@ const SOURCE = `(function(){
   } catch (e) {}
 
   // Last-moment fix for clicked links and submitted forms.
+  // Any "open in new tab/window" intent stays inside the proxy (never a real tab).
+  function interceptNewTab(e, a){
+    if (!a) return false;
+    fixEl(a);
+    var t = (a.getAttribute('target') || '').toLowerCase();
+    var wantsNew = t === '_blank' || t === '_top' || t === '_parent' ||
+      e.button === 1 || e.ctrlKey || e.metaKey || e.shiftKey;
+    if (!wantsNew) return false;
+    var href = a.href || a.getAttribute('href');
+    if (!href || /^(javascript|mailto|tel|about|#)/i.test(href)) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    openTab(href);
+    return true;
+  }
   window.addEventListener('click', function(e){
     var a = e.target && e.target.closest ? e.target.closest('a[href],area[href]') : null;
-    if (a) fixEl(a);
+    if (a && !interceptNewTab(e, a)) fixEl(a);
   }, true);
-  window.addEventListener('submit', function(e){ if (e.target) fixEl(e.target); }, true);
+  window.addEventListener('auxclick', function(e){
+    if (e.button !== 1) return;
+    var a = e.target && e.target.closest ? e.target.closest('a[href],area[href]') : null;
+    interceptNewTab(e, a);
+  }, true);
+  window.addEventListener('submit', function(e){
+    if (!e.target) return;
+    fixEl(e.target);
+    var t = (e.target.getAttribute && e.target.getAttribute('target') || '').toLowerCase();
+    if (t === '_blank' || t === '_top' || t === '_parent') {
+      try { e.target.setAttribute('target', '_self'); } catch (x) {}
+    }
+  }, true);
 
   // ---- messages between frames ----
   var opm = window.postMessage;
@@ -336,32 +307,8 @@ const SOURCE = `(function(){
     try { parent.postMessage({ __px: 1, url: real(), title: document.title }, location.origin); } catch (e) {}
   }
   // Tell the browser window a new page is on its way so it can show progress.
-  addEventListener('pagehide', function(){ try { parent.postMessage({ __px: 1, loading: 1 }, location.origin); } catch (e) {} });
-  ['pushState','replaceState'].forEach(function(k){
-    var o = history[k];
-    history[k] = function(s, t, u){
-      if (u != null) u = wrap(u);
-      var r = o.call(this, s, t, u);
-      setTimeout(notify, 0);
-      return r;
-    };
-  });
-  // Some sites (Bing) keep results hidden until they see the mouse move.
-  addEventListener('DOMContentLoaded', function(){
-    try {
-      document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 10, clientY: 10 }));
-      if (/(^|\.)bing\.com$/.test(new URL(ORIGIN).hostname)) {
-        var st = document.createElement('style');
-        st.textContent = '#b_content,#b_results{visibility:visible!important;opacity:1!important}';
-        document.head && document.head.appendChild(st);
-      }
-    } catch (e) {}
-  });
-  addEventListener('DOMContentLoaded', notify);
-  addEventListener('load', notify);
-  addEventListener('popstate', notify);
-  addEventListener('hashchange', notify);
-  var last = '';
+  try { parent.postMessage({ __px: 1, url: real(), title: document.title }, location.origin); } catch (e) {}
+  var last = real() + '|' + document.title;
   setInterval(function(){ var k = real() + '|' + document.title; if (k !== last) { last = k; notify(); } }, 1000);
   try {
     // Background helpers can't run inside the proxy. Let the browser window
@@ -394,7 +341,7 @@ const SOURCE = `(function(){
       };
     }
   } catch (e) {}
-})();`;
+})();
 
 // Prepended to worker scripts (they run without the page helper above).
 export const WORKER_SHIM = `(function(){
@@ -407,75 +354,32 @@ export const WORKER_SHIM = `(function(){
   var O; try { O = dec(e); } catch (x) { return; }
   var REAL = O + (i < 0 ? '/' : m.slice(i)) + self.location.search;
   var ME = self.location.origin;
-  function unwrap(u){
-    try { var s = String(u), x = s.indexOf(P); if (x < 0 || (x > 0 && s.slice(0, x) !== ME)) return s;
-      var r = s.slice(x + P.length), j = r.search(/[\\/?#]/);
-      var ee = j < 0 ? r : r.slice(0, j), rest = j < 0 ? '/' : r.slice(j);
-      if (rest.charAt(0) !== '/') rest = '/' + rest;
-      return dec(ee) + rest;
-    } catch (x) { return u; }
-  }
   function wrap(u){
     try {
+      if (u == null) return u;
       var s = String(u);
-      if (!s || /^(data|blob):/i.test(s) || s.indexOf(P) === 0 || s.indexOf(self.location.origin + P) === 0) return u;
+      if (!s || /^(data|blob|javascript):/i.test(s)) return u;
+      if (s.indexOf(P) === 0 || s.indexOf(ME + P) === 0) return u;
       var a = new URL(s, REAL);
       if (a.protocol !== 'http:' && a.protocol !== 'https:') return u;
-      if (a.origin === self.location.origin) a = new URL(a.pathname + a.search, O);
-      return P + enc(a.origin) + a.pathname + a.search;
-    } catch (x) { return u; }
+      if (a.origin === ME) a = new URL(a.pathname + a.search + a.hash, O);
+      return P + enc(a.origin) + a.pathname + a.search + a.hash;
+    } catch (e) { return u; }
   }
-  // Rewrite Request URLs so the helper sees proxied paths for its own fetches.
-  try {
-    if (self.Request) {
-      var OR = self.Request;
-      self.Request = function(r, o) {
-        if (typeof r === 'string' || r instanceof URL) r = wrap(r);
-        else if (r && r.url) {
-          try { r = new OR(wrap(r.url), r); } catch (x) { r = new OR(wrap(r.url), { method: r.method, headers: r.headers, credentials: r.credentials, redirect: 'manual' }); }
-        }
-        return new OR(r, o);
-      };
-      self.Request.prototype = OR.prototype;
-    }
-  } catch (x) {}
-  if (self.FetchEvent) { try {
-    var fd = Object.getOwnPropertyDescriptor(FetchEvent.prototype, 'request');
-    if (fd && fd.get) Object.defineProperty(FetchEvent.prototype, 'request', { configurable: true, enumerable: fd.enumerable,
-      get: function(){
-        var r = fd.get.call(this);
-        var nr;
-        try { nr = new Request(wrap(r.url), r.method ? { method: r.method, headers: r.headers, body: r.body, credentials: r.credentials, redirect: 'manual' } : r); } catch (x) { nr = r; }
-        try { Object.defineProperty(nr, '__pxOrig', { value: r }); } catch (x) {}
-        this.__pxR = nr; return nr;
-      } }); } catch (x) {}
-  if (self.Clients) { var om = Clients.prototype.matchAll; if (om) Clients.prototype.matchAll = function(){
-    return om.apply(this, arguments).then(function(list){ return list.map(function(c){
-      try { Object.defineProperty(c, 'url', { value: unwrap(c.url) }); } catch (x) {} return c; }); }); }; }
   var of = self.fetch;
-  if (of) self.fetch = function(a, o){
-    try { if (typeof a === 'string' || a instanceof URL) a = wrap(a);
-      else if (a && a.url) { var w = wrap(a.url);
-        try { a = new Request(w, a); } catch (x) { a = new Request(w, { method: a.method, headers: a.headers, credentials: 'include', redirect: 'manual' }); } } } catch (x) {}
-    return of.call(self, a, o);
+  if (of) self.fetch = function(i, n){
+    try {
+      if (typeof i === 'string') i = wrap(i);
+      else if (i && typeof i.url === 'string') i = new Request(wrap(i.url), i);
+    } catch (e) {}
+    return of.call(self, i, n);
   };
   if (self.XMLHttpRequest) { var ox = XMLHttpRequest.prototype.open;
     XMLHttpRequest.prototype.open = function(){ arguments[1] = wrap(arguments[1]); return ox.apply(this, arguments); }; }
-  if (self.importScripts) { var oi = self.importScripts;
-    self.importScripts = function(){ return oi.apply(self, Array.prototype.map.call(arguments, wrap)); }; }
-  var OWS = self.WebSocket;
-  if (OWS) { var WS = function(u, pr){
-      var s = String(u);
-      try { var a = new URL(s, REAL.replace(/^http/, 'ws'));
-        if (a.protocol === 'ws:' || a.protocol === 'wss:')
-          s = (self.location.protocol === 'https:' ? 'wss://' : 'ws://') + self.location.host + P + enc(a.protocol + '//' + a.host) + a.pathname + a.search;
-      } catch (x) {}
-      return pr === undefined ? new OWS(s) : new OWS(s, pr);
-    };
-    WS.prototype = OWS.prototype; try { self.WebSocket = WS; } catch (x) {} }
+  if (self.importScripts) { var oi = self.importScripts.bind(self);
+    self.importScripts = function(){ for (var i = 0; i < arguments.length; i++) arguments[i] = wrap(arguments[i]); return oi.apply(self, arguments); }; }
 })();
 
-/** The helper script for one page. `cookiePrefix` keeps each website's cookies apart. */
-export function clientScript(cookiePrefix: string): string {
-  return `<script>${SOURCE.replace("__PXCP__", cookiePrefix.replace(/[^\w]/g, ""))}</script>`;
+export function clientScript(cookiePrefix = "__PXCP__") {
+  return `<script data-px="1">${SOURCE.replace("__PXCP__", cookiePrefix.replace(/[^\w]/g, ""))}</script>`;
 }
