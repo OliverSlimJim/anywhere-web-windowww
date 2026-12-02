@@ -17,6 +17,32 @@ const SOURCE = `(function(){
     return i < 0 ? '/' : p.slice(i);
   }
   function real(){ return ORIGIN + realPath() + location.search + location.hash; }
+  function unwrapNestedProxy(input){
+    var original = String(input), current;
+    try { current = new URL(original); } catch (e) { return original; }
+    var changed = false;
+    for (var depth = 0; depth < 5; depth++) {
+      var host = current.hostname.toLowerCase();
+      if (host !== 'denisonisd.org' && host.slice(-15) !== '.denisonisd.org') break;
+      var path = current.pathname.toLowerCase(), target = null;
+      if (path === '/algebra.html') target = current.searchParams.get('url');
+      else if (path === '/embed.html') {
+        var fragment = current.hash.slice(1);
+        target = fragment.indexOf('url=') === 0 ? new URLSearchParams(fragment).get('url') : (fragment || null);
+      } else break;
+      if (!target) break;
+      target = target.trim();
+      if (!/^https?:\/\//i.test(target)) {
+        try { target = decodeURIComponent(target); } catch (e) {}
+      }
+      try {
+        var next = new URL(target, current.href);
+        if (next.protocol !== 'http:' && next.protocol !== 'https:') break;
+        current = next; changed = true;
+      } catch (e) { break; }
+    }
+    return changed ? current.href : original;
+  }
   function wrap(u){
     try {
       if (u == null) return u;
@@ -24,10 +50,20 @@ const SOURCE = `(function(){
       if (!s || s.charAt(0) === '#' || /^(data|blob|javascript|mailto|tel|about|sms):/i.test(s)) return u;
       if (s.indexOf(P) === 0 || s.indexOf(location.origin + P) === 0) return u;
       var a = new URL(s, real());
+      var unwrapped = unwrapNestedProxy(a.href);
+      if (unwrapped !== a.href) a = new URL(unwrapped);
       if (a.protocol !== 'http:' && a.protocol !== 'https:') return u;
       if (a.origin === location.origin) a = new URL(a.pathname + a.search + a.hash, ORIGIN);
       return P + enc(a.origin) + a.pathname + a.search + a.hash;
     } catch (e) { return u; }
+  }
+  // If the nested launcher is opened directly, redirect before its page scripts
+  // get a chance to mount another proxy frame.
+  var initialReal = real();
+  var initialTarget = unwrapNestedProxy(initialReal);
+  if (initialTarget !== initialReal) {
+    location.replace(wrap(initialTarget));
+    return;
   }
   // Proxy address -> the real address it stands for (used by getters, so
   // scripts that read link targets see the real site, not this one).
