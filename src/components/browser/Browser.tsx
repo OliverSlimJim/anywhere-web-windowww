@@ -188,12 +188,12 @@ export function Browser() {
     setBookmarks(b);
     localStorage.setItem(BM_KEY, JSON.stringify(b));
   };
-  const newTab = (entry = HOME_ENTRY) => {
+  const newTab = useCallback((entry = HOME_ENTRY) => {
     const id = nextId.current++;
     setTabs((t) => [...t, { id, entry }]);
     setActive(id);
-  };
-  const closeTab = (id: number) => {
+  }, []);
+  const closeTab = useCallback((id: number) => {
     setTabs((t) => {
       const i = t.findIndex((x) => x.id === id);
       const rest = t.filter((x) => x.id !== id);
@@ -205,7 +205,7 @@ export function Browser() {
       if (id === active) setActive((rest[Math.max(0, i - 1)] ?? rest[0]!).id);
       return rest;
     });
-  };
+  }, [active]);
 
   return (
     <>
