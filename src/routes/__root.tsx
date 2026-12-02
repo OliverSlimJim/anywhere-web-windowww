@@ -122,21 +122,6 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
-  // After a deploy, open tabs can request old hashed chunks that no longer exist.
-  // Vite emits vite:preloadError in that case — do a single clean reload instead
-  // of leaving the user on a broken page.
-  useEffect(() => {
-    const onPreloadError = (event: Event) => {
-      event.preventDefault();
-      const key = "vite-preload-reloaded";
-      if (sessionStorage.getItem(key)) return;
-      sessionStorage.setItem(key, "1");
-      window.location.reload();
-    };
-    window.addEventListener("vite:preloadError", onPreloadError);
-    return () => window.removeEventListener("vite:preloadError", onPreloadError);
-  }, []);
-
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
