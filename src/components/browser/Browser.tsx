@@ -255,6 +255,7 @@ export function Browser() {
               setTitles((x) => (x[t.id] === title ? x : { ...x, [t.id]: title }));
               setEntries((x) => (x[t.id] === entry ? x : { ...x, [t.id]: entry }));
             }}
+            onOpen={newTab}
           />
         ))}
         {manage && (
@@ -300,6 +301,7 @@ function BrowserTab({
   onBookmarks,
   onManage,
   onInfo,
+  onOpen,
 }: {
   initial: string;
   hidden: boolean;
@@ -307,6 +309,7 @@ function BrowserTab({
   onBookmarks: (b: Bookmark[]) => void;
   onManage: () => void;
   onInfo: (title: string, entry: string) => void;
+  onOpen: (entry: string) => void;
 }) {
   const [stack, setStack] = useState<string[]>([HOME_ENTRY]);
   const [idx, setIdx] = useState(0);
@@ -391,13 +394,27 @@ function BrowserTab({
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin) return;
-      const d = e.data as { __px?: number; sw?: number; url?: string; title?: string } | null;
-      if (d && d.__px && d.sw && frameRef.current?.contentWindow) {
+      const d = e.data as { __px?: number; sw?: number; url?: string; title?: string; open?: string } | null;
+      if (!d || !d.__px) return;
+
+      // Site requested a new window/tab — open it as an internal proxy tab only.
+      // Never open a real browser tab.
+      if (typeof d.open === "string" && d.open) {
+        try {
+          const href = new URL(d.open).href;
+          if (/^https?:/i.test(href)) onOpen(href);
+        } catch {
+          /* ignore invalid */
+        }
+        return;
+      }
+
+      if (d.sw && frameRef.current?.contentWindow) {
         setSwBlocked(true);
         setLoading(false);
         return;
       }
-      if (!d || !d.__px || typeof d.url !== "string") return;
+      if (typeof d.url !== "string") return;
       if (e.source !== frameRef.current?.contentWindow) return;
 
       setLoading(false);
@@ -439,7 +456,7 @@ function BrowserTab({
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, []);
+  }, [onOpen]);
 
   const onFrameLoad = () => {
     setLoading(false);
@@ -624,7 +641,7 @@ function BrowserTab({
             allow="autoplay; fullscreen; clipboard-write; encrypted-media; picture-in-picture"
             allowFullScreen
             onLoad={onFrameLoad}
-            sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-presentation allow-pointer-lock allow-orientation-lock"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-presentation allow-pointer-lock allow-orientation-lock"
             className="h-full w-full border-0"
           />
         )}
