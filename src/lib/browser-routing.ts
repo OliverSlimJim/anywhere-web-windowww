@@ -4,6 +4,48 @@ import { HOME_ENTRY } from "./proxy-url";
 // (which forces the normal proxied page instead of the built-in players).
 export const FORCE_PREFIX = "proxy:";
 
+/**
+ * denisonisd.org (and similar nested-proxy portals) wrap destinations in
+ * /algebra.html?url=... or /embed.html#... . Extract the real target so
+ * Slipstream loads it natively instead of nesting a broken inner proxy.
+ */
+export function unwrapNestedProxy(raw: string): string {
+  let href = raw;
+  try {
+    const u = new URL(raw);
+    const host = u.hostname.replace(/^www\./, "");
+    // algebra.html?url=<encoded or plain target>
+    if (host.endsWith("denisonisd.org") && /\/algebra\.html$/i.test(u.pathname)) {
+      const target = u.searchParams.get("url") || u.searchParams.get("u");
+      if (target) {
+        try {
+          href = new URL(decodeURIComponent(target)).href;
+        } catch {
+          try {
+            href = new URL(target).href;
+          } catch {
+            /* keep original */
+          }
+        }
+      }
+    }
+    // embed.html#<target>
+    if (host.endsWith("denisonisd.org") && /\/embed\.html$/i.test(u.pathname) && u.hash.length > 1) {
+      const frag = decodeURIComponent(u.hash.slice(1));
+      try {
+        href = new URL(frag).href;
+      } catch {
+        /* keep original */
+      }
+    }
+  } catch {
+    return raw;
+  }
+  // One level of unwrap is enough; avoid infinite loops on weird input
+  return href === raw ? raw : href;
+}
+
+
 export type View =
   | { kind: "home" }
   | { kind: "page"; url: string }
@@ -36,7 +78,11 @@ export function entryUrl(entry: string): string {
 
 export function classify(entry: string): View {
   if (entry === HOME_ENTRY) return { kind: "home" };
-  if (entry.startsWith(FORCE_PREFIX)) return { kind: "page", url: entry.slice(FORCE_PREFIX.length) };
+  if (entry.startsWith(FORCE_PREFIX)) {
+    const forced = unwrapNestedProxy(entry.slice(FORCE_PREFIX.length));
+    return { kind: "page", url: forced };
+  }
+  entry = unwrapNestedProxy(entry);
   let u: URL;
   try {
     u = new URL(entry);
