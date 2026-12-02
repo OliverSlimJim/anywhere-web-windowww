@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { classify } from "@/lib/browser-routing";
+import { clientScript } from "@/lib/proxy-client-script";
 import { isAllowedTarget, isBlockedHost } from "@/lib/proxy-guard";
 import { rewriteCss, rewriteHtml, rewriteJs } from "@/lib/proxy-rewrite";
 import { fromProxyPath, resolveInput, toProxyUrl, unwrapNestedProxy } from "@/lib/proxy-url";
@@ -11,6 +12,20 @@ describe("proxy addresses", () => {
     expect(p.startsWith("/api/public/view/")).toBe(true);
     expect(p).not.toContain("example.com");
     expect(fromProxyPath(p.split("?")[0] ?? "", "?x=1")).toBe("https://example.com/a/b?x=1");
+  });
+});
+
+describe("injected proxy client script", () => {
+  const script = clientScript("test-cookie-prefix");
+
+  it("uses template-literal-safe URL prefix checks", () => {
+    expect(script).toContain("target.indexOf('http://') !== 0 && target.indexOf('https://') !== 0");
+    expect(script).not.toContain("/^https?://i.test(target)");
+  });
+
+  it("patches service-worker registration on the container prototype", () => {
+    expect(script).toContain("SWP.register = patchedRegister");
+    expect(script).toContain("oreg.call(this, su, opts)");
   });
 });
 
