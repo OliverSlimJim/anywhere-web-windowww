@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { classify } from "@/lib/browser-routing";
 import { isAllowedTarget, isBlockedHost } from "@/lib/proxy-guard";
 import { rewriteCss, rewriteHtml, rewriteJs } from "@/lib/proxy-rewrite";
-import { fromProxyPath, resolveInput, toProxyUrl } from "@/lib/proxy-url";
+import { fromProxyPath, resolveInput, toProxyUrl, unwrapNestedProxy } from "@/lib/proxy-url";
 
 describe("proxy addresses", () => {
   it("round-trips a URL without showing the site name in plain text", () => {
@@ -11,6 +11,22 @@ describe("proxy addresses", () => {
     expect(p.startsWith("/api/public/view/")).toBe(true);
     expect(p).not.toContain("example.com");
     expect(fromProxyPath(p.split("?")[0] ?? "", "?x=1")).toBe("https://example.com/a/b?x=1");
+  });
+});
+
+describe("nested proxy launch URLs", () => {
+  it("unwraps algebra.html url parameters", () => {
+    expect(unwrapNestedProxy("https://denisonisd.org/algebra.html?url=https%3A%2F%2Fexample.com%2Fgame")).toBe(
+      "https://example.com/game",
+    );
+  });
+  it("unwraps embed.html hash targets", () => {
+    expect(unwrapNestedProxy("https://denisonisd.org/embed.html#https://example.com/game")).toBe(
+      "https://example.com/game",
+    );
+  });
+  it("leaves ordinary URLs unchanged", () => {
+    expect(unwrapNestedProxy("https://example.com/page?q=1")).toBe("https://example.com/page?q=1");
   });
 });
 
