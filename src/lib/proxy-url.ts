@@ -43,6 +43,61 @@ export function fromProxyPath(pathname: string, search = ""): string | null {
   }
 }
 
+/**
+ * Unwraps the two nested launch pages used by denisonisd.org before the
+ * browser records a navigation. Returns the original string for normal URLs.
+ */
+export function unwrapNestedProxy(input: string): string {
+  let current: URL;
+  try {
+    current = new URL(input);
+  } catch {
+    return input;
+  }
+
+  let changed = false;
+  for (let depth = 0; depth < 5; depth++) {
+    const host = current.hostname.toLowerCase();
+    if (host !== "denisonisd.org" && !host.endsWith(".denisonisd.org")) break;
+
+    const path = current.pathname.toLowerCase();
+    let target: string | null = null;
+    if (path === "/algebra.html") {
+      target = current.searchParams.get("url");
+    } else if (path === "/embed.html") {
+      const fragment = current.hash.slice(1);
+      if (fragment.startsWith("url=")) {
+        target = new URLSearchParams(fragment).get("url");
+      } else {
+        target = fragment || null;
+      }
+    } else {
+      break;
+    }
+
+    if (!target) break;
+    target = target.trim();
+    if (!/^https?:\/\//i.test(target)) {
+      try {
+        target = decodeURIComponent(target);
+      } catch {
+        /* Keep the original target if it is not URI-encoded. */
+      }
+    }
+
+    try {
+      const next = new URL(target, current.href);
+      if (next.protocol !== "http:" && next.protocol !== "https:") break;
+      current = next;
+      changed = true;
+    } catch {
+      break;
+    }
+  }
+
+  return changed ? current.href : input;
+}
+
 export type Engine = "brave" | "bing";
 
 export const ENGINES: Record<Engine, { label: string; url: (q: string) => string }> = {
