@@ -1,3 +1,4 @@
+// Deka Browser - in-page proxy browser
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
