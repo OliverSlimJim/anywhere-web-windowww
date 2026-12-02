@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { Browser } from "@/components/browser/Browser";
+import { ChangelogDialog } from "@/components/ChangelogDialog";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -27,6 +28,7 @@ function Index() {
   return (
     <main className="h-screen bg-background p-2 sm:p-4">
       <Browser />
+      <ChangelogDialog />
     </main>
   );
 }
