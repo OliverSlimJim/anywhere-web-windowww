@@ -52,70 +52,70 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
-/* Deka Browser — Matrix green on pure black */
+/* Deka Browser — Christmas edition: cranberry red, evergreen, and warm gold */
 :root {
   --radius: 0.75rem;
-  --background: oklch(0.08 0.02 145);
-  --foreground: oklch(0.92 0.12 145);
-  --card: oklch(0.12 0.025 145);
-  --card-foreground: oklch(0.92 0.12 145);
-  --popover: oklch(0.13 0.025 145);
-  --popover-foreground: oklch(0.92 0.12 145);
-  --primary: oklch(0.78 0.22 145);
-  --primary-foreground: oklch(0.1 0.03 145);
-  --secondary: oklch(0.16 0.03 145);
-  --secondary-foreground: oklch(0.88 0.1 145);
-  --muted: oklch(0.15 0.025 145);
-  --muted-foreground: oklch(0.62 0.08 145);
-  --accent: oklch(0.2 0.04 145);
-  --accent-foreground: oklch(0.95 0.1 145);
-  --destructive: oklch(0.6 0.2 25);
+  --background: oklch(0.085 0.025 25);
+  --foreground: oklch(0.95 0.025 80);
+  --card: oklch(0.13 0.03 25);
+  --card-foreground: oklch(0.95 0.025 80);
+  --popover: oklch(0.15 0.035 25);
+  --popover-foreground: oklch(0.95 0.025 80);
+  --primary: oklch(0.72 0.2 25);
+  --primary-foreground: oklch(0.1 0.03 25);
+  --secondary: oklch(0.17 0.035 25);
+  --secondary-foreground: oklch(0.9 0.035 80);
+  --muted: oklch(0.16 0.03 25);
+  --muted-foreground: oklch(0.68 0.045 80);
+  --accent: oklch(0.24 0.05 25);
+  --accent-foreground: oklch(0.97 0.025 80);
+  --destructive: oklch(0.62 0.22 25);
   --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.28 0.06 145);
-  --input: oklch(0.22 0.04 145);
-  --ring: oklch(0.78 0.22 145);
-  --chart-1: oklch(0.78 0.22 145);
-  --chart-2: oklch(0.7 0.15 160);
-  --chart-3: oklch(0.55 0.1 145);
-  --chart-4: oklch(0.72 0.18 130);
-  --chart-5: oklch(0.65 0.2 100);
-  --sidebar: oklch(0.1 0.02 145);
-  --sidebar-foreground: oklch(0.92 0.12 145);
-  --sidebar-primary: oklch(0.78 0.22 145);
-  --sidebar-primary-foreground: oklch(0.1 0.03 145);
-  --sidebar-accent: oklch(0.16 0.03 145);
-  --sidebar-accent-foreground: oklch(0.92 0.12 145);
-  --sidebar-border: oklch(0.28 0.06 145);
-  --sidebar-ring: oklch(0.78 0.22 145);
+  --border: oklch(0.34 0.075 25);
+  --input: oklch(0.24 0.045 25);
+  --ring: oklch(0.72 0.2 25);
+  --chart-1: oklch(0.72 0.2 25);
+  --chart-2: oklch(0.68 0.16 145);
+  --chart-3: oklch(0.72 0.15 85);
+  --chart-4: oklch(0.68 0.16 145);
+  --chart-5: oklch(0.72 0.2 25);
+  --sidebar: oklch(0.1 0.025 25);
+  --sidebar-foreground: oklch(0.95 0.025 80);
+  --sidebar-primary: oklch(0.72 0.2 25);
+  --sidebar-primary-foreground: oklch(0.1 0.03 25);
+  --sidebar-accent: oklch(0.17 0.035 25);
+  --sidebar-accent-foreground: oklch(0.95 0.025 80);
+  --sidebar-border: oklch(0.34 0.075 25);
+  --sidebar-ring: oklch(0.72 0.2 25);
 
-  --chrome: oklch(0.06 0.015 145);
+  --chrome: oklch(0.055 0.02 25);
   --viewport: oklch(0.98 0.005 145);
-  --glow: 0 0 0 1px oklch(0.78 0.22 145 / 0.4), 0 0 24px oklch(0.78 0.22 145 / 0.25), 0 18px 50px -20px oklch(0.78 0.22 145 / 0.35);
-  --window-shadow: 0 30px 80px -30px oklch(0 0 0 / 0.85), 0 0 40px oklch(0.78 0.22 145 / 0.08);
-  --gradient-home: radial-gradient(ellipse 80% 55% at 50% 0%, oklch(0.78 0.22 145 / 0.18), transparent 65%),
-    radial-gradient(ellipse 50% 40% at 90% 90%, oklch(0.6 0.15 160 / 0.1), transparent 70%);
+  --glow: 0 0 0 1px oklch(0.72 0.2 25 / 0.4), 0 0 24px oklch(0.72 0.2 25 / 0.25), 0 18px 50px -20px oklch(0.72 0.2 25 / 0.35);
+  --window-shadow: 0 30px 80px -30px oklch(0 0 0 / 0.85), 0 0 40px oklch(0.72 0.2 25 / 0.08);
+  --gradient-home: radial-gradient(ellipse 80% 55% at 50% 0%, oklch(0.72 0.2 25 / 0.18), transparent 65%),
+    radial-gradient(ellipse 50% 40% at 90% 90%, oklch(0.6 0.15 145 / 0.1), transparent 70%);
 }
 
 .dark {
-  --background: oklch(0.08 0.02 145);
-  --foreground: oklch(0.92 0.12 145);
-  --card: oklch(0.12 0.025 145);
-  --card-foreground: oklch(0.92 0.12 145);
-  --popover: oklch(0.13 0.025 145);
-  --popover-foreground: oklch(0.92 0.12 145);
-  --primary: oklch(0.78 0.22 145);
-  --primary-foreground: oklch(0.1 0.03 145);
-  --secondary: oklch(0.16 0.03 145);
-  --secondary-foreground: oklch(0.88 0.1 145);
-  --muted: oklch(0.15 0.025 145);
-  --muted-foreground: oklch(0.62 0.08 145);
-  --accent: oklch(0.2 0.04 145);
-  --accent-foreground: oklch(0.95 0.1 145);
-  --destructive: oklch(0.6 0.2 25);
+  --background: oklch(0.085 0.025 25);
+  --foreground: oklch(0.95 0.025 80);
+  --card: oklch(0.13 0.03 25);
+  --card-foreground: oklch(0.95 0.025 80);
+  --popover: oklch(0.15 0.035 25);
+  --popover-foreground: oklch(0.95 0.025 80);
+  --primary: oklch(0.72 0.2 25);
+  --primary-foreground: oklch(0.1 0.03 25);
+  --secondary: oklch(0.17 0.035 25);
+  --secondary-foreground: oklch(0.9 0.035 80);
+  --muted: oklch(0.16 0.03 25);
+  --muted-foreground: oklch(0.68 0.045 80);
+  --accent: oklch(0.24 0.05 25);
+  --accent-foreground: oklch(0.97 0.025 80);
+  --destructive: oklch(0.62 0.22 25);
   --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.28 0.06 145);
-  --input: oklch(0.22 0.04 145);
-  --ring: oklch(0.78 0.22 145);
+  --border: oklch(0.34 0.075 25);
+  --input: oklch(0.24 0.045 25);
+  --ring: oklch(0.72 0.2 25);
 }
 
 @layer base {
@@ -152,7 +152,7 @@
     background-image: var(--gradient-home);
   }
   .quick-tile {
-    @apply flex flex-col items-center gap-2 rounded-xl border bg-secondary/60 p-4 text-sm text-secondary-foreground transition-all duration-200 hover:-translate-y-1 hover:border-primary hover:bg-secondary hover:shadow-[0_0_20px_oklch(0.78_0.22_145/0.25)];
+    @apply flex flex-col items-center gap-2 rounded-xl border bg-secondary/60 p-4 text-sm text-secondary-foreground transition-all duration-200 hover:-translate-y-1 hover:border-primary hover:bg-secondary hover:shadow-[0_0_20px_oklch(0.72_0.2_25/0.25)];
   }
   .result-card {
     @apply flex gap-3 rounded-xl border bg-secondary/50 p-2 text-left transition-colors hover:border-primary hover:bg-secondary;
@@ -215,8 +215,8 @@
 }
 
 @keyframes pulse-glow {
-  0%, 100% { text-shadow: 0 0 8px oklch(0.78 0.22 145 / 0.5); }
-  50% { text-shadow: 0 0 24px oklch(0.78 0.22 145 / 0.9), 0 0 48px oklch(0.78 0.22 145 / 0.4); }
+  0%, 100% { text-shadow: 0 0 8px oklch(0.72 0.2 25 / 0.5); }
+  50% { text-shadow: 0 0 24px oklch(0.72 0.2 25 / 0.9), 0 0 48px oklch(0.72 0.2 25 / 0.4); }
 }
 
 .glow-text {
