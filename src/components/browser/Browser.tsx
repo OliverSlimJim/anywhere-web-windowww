@@ -55,7 +55,7 @@ type TabInfo = { id: number; entry: string };
 type Bookmark = { url: string; title: string };
 const TABS_KEY = "deka-tabs";
 const BM_KEY = "deka-bookmarks";
-const INTRO_KEY = "deka-intro-seen";
+const INTRO_KEY = "deka-intro-seen-christmas-2026";
 
 function pickFunny() {
   return FUNNY_MESSAGES[Math.floor(Math.random() * FUNNY_MESSAGES.length)]!;
@@ -92,7 +92,7 @@ function IntroScreen({ onDone }: { onDone: () => void }) {
         <button
           type="button"
           onClick={finish}
-          className="mt-4 rounded-full border border-primary/50 bg-primary/10 px-6 py-2 font-mono text-sm text-primary transition-all hover:bg-primary hover:text-primary-foreground hover:shadow-[0_0_24px_oklch(0.78_0.22_145/0.45)]"
+          className="mt-4 rounded-full border border-primary/50 bg-primary/10 px-6 py-2 font-mono text-sm text-primary transition-all hover:bg-primary hover:text-primary-foreground hover:shadow-[0_0_24px_oklch(0.72_0.2_25/0.45)]"
         >
           Enter →
         </button>
