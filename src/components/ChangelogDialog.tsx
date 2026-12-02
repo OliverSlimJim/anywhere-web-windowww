@@ -32,40 +32,6 @@ const updates = [
     description:
       "This update also includes the recent proxy navigation and service-worker routing improvements.",
   },
-];port { useEffect, useState } from "react";
-import { Gift, Snowflake, Sparkles, TreePine } from "lucide-react";
-
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-
-const CHANGELOG_VERSION = "2026-12-02-christmas";
-const STORAGE_KEY = "slipstream-seen-changelog";
-
-const updates = [
-  {
-    icon: ArrowRight,
-    title: "Smarter proxy navigation",
-    description:
-      "Improved handling of links that pass through nested proxy launcher pages, so navigation can resolve to the intended destination.",
-  },
-  {
-    icon: Wrench,
-    title: "Service-worker routing",
-    description:
-      "Hardened service-worker registration routing for proxied websites that try to register their own worker scripts.",
-  },
-  {
-    icon: CheckCircle2,
-    title: "Stability checks",
-    description:
-      "Added regression tests around nested proxy URLs and the injected browser compatibility script.",
-  },
 ];
 
 export function ChangelogDialog() {
