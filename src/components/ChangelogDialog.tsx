@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, Sparkles, Wrench } from "lucide-react";
+import { Gift, Snowflake, Sparkles, TreePine } from "lucide-react";
 
 import {
   Dialog,
@@ -10,7 +10,41 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-const CHANGELOG_VERSION = "2026-12-02";
+const CHANGELOG_VERSION = "2026-12-02-christmas";
+const STORAGE_KEY = "slipstream-seen-changelog";
+
+const updates = [
+  {
+    icon: TreePine,
+    title: "Christmas colors are here",
+    description:
+      "The classic Matrix green look has been refreshed with cranberry red, evergreen accents, and warm holiday gold.",
+  },
+  {
+    icon: Snowflake,
+    title: "Snowfall intro",
+    description:
+      "The startup screen now has drifting snowflakes and festive lights instead of falling Matrix characters.",
+  },
+  {
+    icon: Gift,
+    title: "Browser fixes included",
+    description:
+      "This update also includes the recent proxy navigation and service-worker routing improvements.",
+  },
+];port { useEffect, useState } from "react";
+import { Gift, Snowflake, Sparkles, TreePine } from "lucide-react";
+
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+const CHANGELOG_VERSION = "2026-12-02-christmas";
 const STORAGE_KEY = "slipstream-seen-changelog";
 
 const updates = [
@@ -61,23 +95,23 @@ export function ChangelogDialog() {
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto border-primary/30 bg-card text-card-foreground shadow-[0_0_50px_oklch(0.78_0.22_145/0.12)] sm:max-w-lg">
+      <DialogContent className="max-h-[85vh] overflow-y-auto border-primary/40 bg-card text-card-foreground shadow-[0_0_50px_oklch(0.72_0.2_25/0.18)] sm:max-w-lg">
         <DialogHeader className="pr-7 text-left">
-          <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
+          <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl border border-primary/40 bg-primary/10 text-primary">
             <Sparkles className="h-5 w-5" aria-hidden="true" />
           </div>
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">
-            Slipstream · Update {CHANGELOG_VERSION}
+            🎄 Slipstream · Holiday update
           </p>
           <DialogTitle className="font-display text-2xl">What’s new?</DialogTitle>
           <DialogDescription>
-            A quick look at the latest browser improvements.
+            A little holiday refresh for your browser.
           </DialogDescription>
         </DialogHeader>
 
         <div className="my-2 space-y-4">
           {updates.map(({ icon: Icon, title, description }) => (
-            <div key={title} className="flex gap-3 rounded-xl border bg-secondary/40 p-3">
+            <div key={title} className="flex gap-3 rounded-xl border border-primary/20 bg-secondary/50 p-3">
               <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <Icon className="h-4 w-4" aria-hidden="true" />
               </div>
