@@ -307,7 +307,7 @@ const SOURCE = `(function(){
       };
     }
   } catch (e) {}
-})();
+})();`;
 
 // Prepended to worker scripts (they run without the page helper above).
 export const WORKER_SHIM = `(function(){
