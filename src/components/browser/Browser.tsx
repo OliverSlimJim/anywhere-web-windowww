@@ -78,7 +78,7 @@ function IntroScreen({ onDone }: { onDone: () => void }) {
   }, []);
 
   return (
-    <div className={`deka-intro ${leaving ? "leaving" : ""}`} onClick={finish} role="button" tabIndex={0}>
+    <div className={"deka-intro" + (leaving ? " leaving" : "")} onClick={finish} role="button" tabIndex={0}>
       <div className="matrix-rain" aria-hidden>
         <MatrixRain />
       </div>
@@ -224,7 +224,7 @@ export function Browser() {
               role="tab"
               aria-selected={t.id === active}
               onClick={() => setActive(t.id)}
-              className={`tab-chip ml-1 cursor-pointer ${t.id === active ? "" : "opacity-60 hover:opacity-90"}`}
+              className={"tab-chip ml-1 cursor-pointer" + (t.id === active ? "" : " opacity-60 hover:opacity-90")}
             >
               <Globe className="h-3.5 w-3.5 shrink-0 text-primary" />
               <span className="truncate">{titles[t.id] || "New tab"}</span>
@@ -553,7 +553,7 @@ function BrowserTab({
           />
         </form>
         <button className="chrome-btn" onClick={toggleMark} disabled={!curUrl} aria-label={marked ? "Remove bookmark" : "Add bookmark"}>
-          <Star className={`h-4 w-4 ${marked ? "fill-primary text-primary" : ""}`} />
+          <Star className={"h-4 w-4" + (marked ? " fill-primary text-primary" : "")} />
         </button>
       </div>
       <div className="flex items-center gap-1 overflow-x-auto border-b bg-card px-3 py-1 text-xs">
@@ -573,7 +573,7 @@ function BrowserTab({
         ))}
       </div>
 
-      <div className={`relative min-h-0 flex-1 ${view.kind === "page" ? "bg-viewport" : "bg-background"}`}>
+      <div className={"relative min-h-0 flex-1 " + (view.kind === "page" ? "bg-viewport" : "bg-background")}>
         {loading && <div className="loading-bar" />}
         {loading && view.kind === "page" && <LoadingOverlay message={funny} />}
 
@@ -592,7 +592,7 @@ function BrowserTab({
                 name="q"
                 value={addr}
                 onChange={(e) => setAddr(e.target.value)}
-                placeholder={`Search ${ENGINES[engine].label} or type a web address`}
+                placeholder={"Search " + ENGINES[engine].label + " or type a web address"}
                 aria-label="Search"
                 className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
               />
