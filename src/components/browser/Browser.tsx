@@ -79,15 +79,15 @@ function IntroScreen({ onDone }: { onDone: () => void }) {
   return (
     <div className={`deka-intro ${leaving ? "leaving" : ""}`} onClick={finish} role="button" tabIndex={0}>
       <div className="matrix-rain" aria-hidden>
-        <MatrixRain />
+        <ChristmasSnow />
       </div>
       <div className="relative z-10 flex flex-col items-center gap-6 px-6 text-center">
-        <p className="font-mono text-xs tracking-[0.35em] text-primary/70 uppercase">System online</p>
+        <p className="font-mono text-xs tracking-[0.35em] text-primary/90 uppercase">❄ Holiday edition ❄</p>
         <h1 className="font-display text-5xl font-bold tracking-tight text-foreground sm:text-7xl glow-text">
-          Deka<span className="text-primary"> Browser</span>
+          Deka<span className="text-primary"> Browser</span> <span aria-hidden="true">🎄</span>
         </h1>
         <p className="max-w-md font-mono text-sm text-muted-foreground">
-          A browser inside a page. No direct embeds. Just the matrix green glow.
+          A little holiday magic, with the same browser inside a page.
         </p>
         <button
           type="button"
@@ -101,7 +101,7 @@ function IntroScreen({ onDone }: { onDone: () => void }) {
   );
 }
 
-function MatrixRain() {
+function ChristmasSnow() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -110,21 +110,33 @@ function MatrixRain() {
     if (!ctx) return;
     let w = (canvas.width = window.innerWidth);
     let h = (canvas.height = window.innerHeight);
-    const cols = Math.floor(w / 18);
-    const drops = Array.from({ length: cols }, () => Math.random() * -40);
-    const chars = "アイウエオカキクケコサシスセソ01デカ";
+    const flakes = Array.from({ length: Math.max(45, Math.floor(w / 12)) }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      speed: 0.35 + Math.random() * 1.15,
+      size: 8 + Math.random() * 12,
+      drift: (Math.random() - 0.5) * 0.7,
+      symbol: Math.random() > 0.5 ? "❄" : "✦",
+      color: ["#f8fafc", "#dc2626", "#16a34a", "#fbbf24"][Math.floor(Math.random() * 4)]!,
+    }));
     let raf = 0;
     const draw = () => {
-      ctx.fillStyle = "rgba(5, 12, 8, 0.08)";
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = "#22c55e";
-      ctx.font = "14px monospace";
-      for (let i = 0; i < drops.length; i++) {
-        const ch = chars[Math.floor(Math.random() * chars.length)]!;
-        ctx.fillText(ch, i * 18, drops[i]! * 18);
-        if (drops[i]! * 18 > h && Math.random() > 0.975) drops[i] = 0;
-        drops[i]! += 1;
+      ctx.clearRect(0, 0, w, h);
+      for (const flake of flakes) {
+        ctx.globalAlpha = 0.35 + (flake.size / 20) * 0.45;
+        ctx.fillStyle = flake.color;
+        ctx.font = `${flake.size}px sans-serif`;
+        ctx.fillText(flake.symbol, flake.x, flake.y);
+        flake.y += flake.speed;
+        flake.x += flake.drift + Math.sin(flake.y / 45) * 0.25;
+        if (flake.y > h + 20) {
+          flake.y = -20;
+          flake.x = Math.random() * w;
+        }
+        if (flake.x > w + 20) flake.x = -20;
+        if (flake.x < -20) flake.x = w + 20;
       }
+      ctx.globalAlpha = 1;
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
@@ -566,7 +578,7 @@ function BrowserTab({
               <h1 className="font-display text-5xl font-bold tracking-tight text-foreground sm:text-6xl glow-text">
                 Deka<span className="text-primary"> Browser</span>
               </h1>
-              <p className="mt-2 font-mono text-sm text-muted-foreground">Search or open any website. Stay in the matrix.</p>
+              <p className="mt-2 font-mono text-sm text-muted-foreground">Search or open any website. Holiday mode is on. ❄</p>
             </div>
             <form onSubmit={submit} className="address-field h-12 w-full max-w-xl flex-none font-sans text-base">
               <Search className="h-4 w-4 text-muted-foreground" />
