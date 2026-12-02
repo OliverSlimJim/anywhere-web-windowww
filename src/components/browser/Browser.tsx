@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 
 import { FORCE_PREFIX, classify, displayAddress, entryUrl } from "@/lib/browser-routing";
-import { ENGINES, HOME_ENTRY, resolveInput, toProxyUrl, type Engine } from "@/lib/proxy-url";
+import { ENGINES, HOME_ENTRY, resolveInput, toProxyUrl, unwrapNestedProxy, type Engine } from "@/lib/proxy-url";
 import { SoundCloudPanel, YouTubePanel } from "./MediaPanels";
 
 const QUICK_LINKS = [
@@ -400,10 +400,11 @@ function BrowserTab({
       if (!d || !d.__px || typeof d.url !== "string") return;
       if (e.source !== frameRef.current?.contentWindow) return;
 
+      const destination = unwrapNestedProxy(d.url);
       setLoading(false);
       let host = "";
       try {
-        host = new URL(d.url).hostname;
+        host = new URL(destination).hostname;
       } catch {
         /* ignore */
       }
@@ -416,14 +417,14 @@ function BrowserTab({
 
       if (pending.current) {
         pending.current = false;
-        if (d.url !== curUrl) {
+        if (destination !== curUrl) {
           const copy = [...stackRef.current];
-          copy[idxRef.current] = wrapEntry(d.url);
+          copy[idxRef.current] = wrapEntry(destination);
           setStack(copy);
         }
         return;
       }
-      if (d.url === curUrl) return;
+      if (destination === curUrl) return;
       let sameHost = false;
       try {
         sameHost = new URL(curUrl).hostname === host;
@@ -432,7 +433,7 @@ function BrowserTab({
       }
       const next = [
         ...stackRef.current.slice(0, idxRef.current + 1),
-        forced && sameHost ? FORCE_PREFIX + d.url : d.url,
+        forced && sameHost ? FORCE_PREFIX + destination : destination,
       ];
       setStack(next);
       setIdx(next.length - 1);
