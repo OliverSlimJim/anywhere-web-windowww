@@ -32,6 +32,13 @@ describe("injected proxy client script", () => {
   it("sends explicit page download links to the outer browser", () => {
     expect(script).toContain("parent.postMessage({ __px: 1, download: dl");
   });
+
+  it("filters common ad-network frames without disabling ordinary visible embeds", () => {
+    expect(script).toContain("function blockedEmbedTarget(el, value)");
+    expect(script).toContain("doubleclick\\.net");
+    expect(script).toContain("googlesyndication\\.com");
+    expect(script).toContain("data-deka-embed-blocked");
+  });
 });
 
 describe("downloads", () => {
