@@ -249,7 +249,7 @@ const SOURCE = `(function(){
       var u = new URL(raw, real());
       if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
       var h = u.hostname.toLowerCase().replace(/^www\./, '');
-      return /(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adnxs\.com|taboola\.com|outbrain\.com|popads\.net|popcash\.net|exoclick\.com|adsterra\.com|trafficjunky\.net)$/.test(h) || /^adservice\.google\.[a-z.]+$/.test(h);
+      return /(^|\\.)(doubleclick\\.net|googlesyndication\\.com|googleadservices\\.com|adnxs\\.com|taboola\\.com|outbrain\\.com|popads\\.net|popcash\\.net|exoclick\\.com|adsterra\\.com|trafficjunky\\.net)$/.test(h) || /^adservice\\.google\\.[a-z.]+$/.test(h);
     } catch (e) { return false; }
   }
   function blankBlockedEmbed(el){
