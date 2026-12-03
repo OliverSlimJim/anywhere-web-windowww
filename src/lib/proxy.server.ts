@@ -51,6 +51,11 @@ function upstreamCookies(request: Request, prefix: string): string {
   return out.join("; ");
 }
 
+function isTubiHost(host: string): boolean {
+  return host === "tubitv.com" || host.endsWith(".tubitv.com") ||
+    host === "tubi.tv" || host.endsWith(".tubi.tv");
+}
+
 function mapSetCookie(sc: string, prefix: string, secure: boolean): string | null {
   const [pair = "", ...attrs] = sc.split(/;\s*/);
   const eq = pair.indexOf("=");
@@ -208,12 +213,13 @@ export async function handleProxy(request: Request): Promise<Response> {
     // break startup. Keep URL/asset rewriting and the proxy helper, but leave
     // its inline JavaScript unchanged.
     const cinejoy = target.hostname === "cinejoy.pk" || target.hostname.endsWith(".cinejoy.pk");
+    const tubi = isTubiHost(target.hostname);
     const html = target.hostname === "search.brave.com"
       // Brave's app conflicts with the injected global navigation/network shim.
       // Keep static URL/asset rewriting, but don't patch its runtime while testing stability.
       ? rewriteHtml(text, target.href, "")
-      // Cinejoy's app scripts are sensitive to source rewriting; keep their code intact.
-      : cinejoy
+      // These apps are sensitive to source rewriting; keep their code intact.
+      : cinejoy || tubi
         ? rewriteHtml(text, target.href, clientScript(prefix))
         : rewritePage(text, target.href, clientScript(prefix));
     return new Response(html, { status: upstream.status, headers: out });
@@ -238,14 +244,16 @@ export async function handleProxy(request: Request): Promise<Response> {
     const ref = realReferer(request);
     let fromBraveSearch = target.hostname === "search.brave.com";
     let fromCinejoy = target.hostname === "cinejoy.pk" || target.hostname.endsWith(".cinejoy.pk");
+    let fromTubi = isTubiHost(target.hostname);
     if (ref) {
       try {
         const refHost = new URL(ref).hostname;
         fromBraveSearch ||= refHost === "search.brave.com";
         fromCinejoy ||= refHost === "cinejoy.pk" || refHost.endsWith(".cinejoy.pk");
+        fromTubi ||= isTubiHost(refHost);
       } catch { /* ignore */ }
     }
-    if (fromBraveSearch || fromCinejoy) {
+    if (fromBraveSearch || fromCinejoy || fromTubi) {
       return new Response(upstream.body, { status: upstream.status, headers: out });
     }
     return new Response(rewriteScriptFile(await upstream.text()), {
