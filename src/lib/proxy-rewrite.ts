@@ -52,7 +52,7 @@ export function rewriteCss(css: string, base: string): string {
  * templates relative, so they continue to resolve against the manifest/BaseURL.
  */
 export function rewriteMpd(text: string, base: string): string {
-  const baseTag = /<BaseURL\b[^>]*>([\s\S]*?)<\/BaseURL>/i.exec(text);
+  const baseTag = /<BaseURL\\b[^>]*>([\\s\\S]*?)<\\/BaseURL>/i.exec(text);
   let resourceBase = base;
   if (baseTag?.[1]) {
     try {
@@ -62,21 +62,30 @@ export function rewriteMpd(text: string, base: string): string {
     }
   }
 
-  let out = text.replace(/(<BaseURL\b[^>]*>)([\s\S]*?)(<\/BaseURL>)/gi, (_m, open: string, raw: string, close: string) => {
-    const value = raw.trim();
-    if (!/^(https?:)?\/\//i.test(value) && !value.startsWith("/")) return open + raw + close;
-    return open + rewriteUrl(value, base) + close;
-  });
+  let out = text.replace(
+    /(<BaseURL\\b[^>]*>)([\\s\\S]*?)(<\\/BaseURL>)/gi,
+    (_m, open: string, raw: string, close: string) => {
+      const value = raw.trim();
+      if (!/^(https?:)?\\/\\//i.test(value) && !value.startsWith("/")) {
+        return open + raw + close;
+      }
+      return open + rewriteUrl(value, base) + close;
+    },
+  );
 
-  out = out.replace(/<(SegmentURL|SegmentTemplate|Initialization|RepresentationIndex|Location|PatchLocation)\b([^>]*)>/gi,
+  out = out.replace(
+    /<(SegmentURL|SegmentTemplate|Initialization|RepresentationIndex|Location|PatchLocation)\\b([^>]*)>/gi,
     (tag: string, _name: string, attrs: string) => {
-      const rewritten = attrs.replace(/\b(media|index|initialization|sourceURL|href|source)\s*=\s*(["'])(.*?)\2/gi,
+      const rewritten = attrs.replace(
+        /\\b(media|index|initialization|sourceURL|href|source)\\s*=\\s*(["'])(.*?)\\2/gi,
         (attr: string, _key: string, _quote: string, value: string) => {
-          if (!/^(https?:)?\/\//i.test(value) && !value.startsWith("/")) return attr;
+          if (!/^(https?:)?\\/\\//i.test(value) && !value.startsWith("/")) return attr;
           return attr.replace(value, rewriteUrl(value, resourceBase));
-        });
+        },
+      );
       return tag.slice(0, tag.length - attrs.length - 1) + rewritten + ">";
-    });
+    },
+  );
   return out;
 }
 
