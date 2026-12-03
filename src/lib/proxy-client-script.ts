@@ -239,10 +239,37 @@ const SOURCE = `(function(){
     return stub;
   };
 
+  // ---- nested embed policy ----
+  // Keep visible, ordinary site frames working, but refuse common ad-network
+  // frames inside proxied pages. This is content filtering, not ad-blocker evasion.
+  function blockedEmbedTarget(el, value){
+    if (!el || !/^(IFRAME|FRAME|EMBED|OBJECT)$/.test(el.tagName || '')) return false;
+    try {
+      var raw = unwrap(String(value || el.getAttribute('src') || el.getAttribute('data') || ''));
+      var u = new URL(raw, real());
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+      var h = u.hostname.toLowerCase().replace(/^www\./, '');
+      return /(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adservice\.google\.|adnxs\.com|taboola\.com|outbrain\.com|popads\.net|popcash\.net|exoclick\.com|adsterra\.com|trafficjunky\.net)$/.test(h);
+    } catch (e) { return false; }
+  }
+  function blankBlockedEmbed(el){
+    if (!blockedEmbedTarget(el)) return false;
+    try {
+      if (el.tagName === 'OBJECT') el.removeAttribute('data');
+      else el.setAttribute('src', 'about:blank');
+      el.setAttribute('data-deka-embed-blocked', '1');
+    } catch (e) {}
+    return true;
+  }
+
   // ---- attributes set by scripts ----
   var sa = Element.prototype.setAttribute;
   Element.prototype.setAttribute = function(n, v){
     var l = String(n).toLowerCase();
+    if (l === 'src' && blockedEmbedTarget(this, v)) {
+      v = 'about:blank';
+      try { sa.call(this, 'data-deka-embed-blocked', '1'); } catch (e) {}
+    }
     if (l === 'src' || l === 'href' || l === 'action' || l === 'poster' || l === 'formaction') v = wrap(v);
     else if (l === 'target' && /^_(blank|top|parent)$/i.test(String(v))) v = '_self';
     return sa.call(this, n, v);
@@ -317,6 +344,7 @@ const SOURCE = `(function(){
   // Fix elements added with innerHTML and similar, which skip the hooks above.
   function fixEl(el){
     if (!el || el.nodeType !== 1) return;
+    if (blankBlockedEmbed(el)) return;
     ['src','href','action','poster'].forEach(function(a){
       var v = el.getAttribute(a);
       if (v) { var w = wrap(v); if (w !== v) sa.call(el, a, w); }
