@@ -13,6 +13,7 @@ import {
   MessageCircle,
   Newspaper,
   Code2,
+  Download,
   Plus,
   X,
   Star,
@@ -518,6 +519,23 @@ function BrowserTab({
     onBookmarks(marked ? bookmarks.filter((x) => x.url !== curUrl) : [...bookmarks, { url: curUrl, title: tabLabel }]);
   };
 
+  const downloadCurrent = () => {
+    if (!curUrl) return;
+    let filename = "download";
+    try {
+      filename = decodeURIComponent(new URL(curUrl).pathname.split("/").pop() || "download");
+    } catch {
+      /* Use the generic filename if the URL is unusual. */
+    }
+    const link = document.createElement("a");
+    link.href = toProxyUrl(curUrl);
+    link.download = filename;
+    link.rel = "noopener";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
   return (
     <div className={hidden ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
       <div className="flex items-center gap-1 border-b bg-card px-3 py-2">
@@ -549,6 +567,9 @@ function BrowserTab({
         </form>
         <button className="chrome-btn" onClick={toggleMark} disabled={!curUrl} aria-label={marked ? "Remove bookmark" : "Add bookmark"}>
           <Star className={`h-4 w-4 ${marked ? "fill-primary text-primary" : ""}`} />
+        </button>
+        <button className="chrome-btn" onClick={downloadCurrent} disabled={!curUrl} aria-label="Download current page or file" title="Download current page or file">
+          <Download className="h-4 w-4" />
         </button>
       </div>
       <div className="flex items-center gap-1 overflow-x-auto border-b bg-card px-3 py-1 text-xs">
