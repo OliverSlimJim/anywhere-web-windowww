@@ -55,13 +55,14 @@ function mapSetCookie(sc: string, prefix: string, secure: boolean): string | nul
   const [pair = "", ...attrs] = sc.split(/;\s*/);
   const eq = pair.indexOf("=");
   if (eq < 1) return null;
-  let out = `${prefix}${pair.slice(0, eq)}=${pair.slice(eq + 1)}; Path=/; SameSite=Lax`;
+  const sameSite = attrs.find((a) => /^samesite=/i.test(a));
+  let out = `${prefix}${pair.slice(0, eq)}=${pair.slice(eq + 1)}; Path=/; ${sameSite ?? "SameSite=Lax"}`;
   for (const a of attrs) {
     const l = a.toLowerCase();
     if (l.startsWith("max-age=") || l.startsWith("expires=")) out += `; ${a}`;
     else if (l === "httponly") out += "; HttpOnly";
   }
-  if (secure) out += "; Secure";
+  if (secure || /^samesite=none$/i.test(sameSite ?? "")) out += "; Secure";
   return out;
 }
 
@@ -197,11 +198,15 @@ export async function handleProxy(request: Request): Promise<Response> {
     // Brave Search is a complex SPA; rewriting its own location references can
     // break startup. Keep URL/asset rewriting and the proxy helper, but leave
     // its inline JavaScript unchanged.
+    const cinejoy = target.hostname === "cinejoy.pk" || target.hostname.endsWith(".cinejoy.pk");
     const html = target.hostname === "search.brave.com"
       // Brave's app conflicts with the injected global navigation/network shim.
       // Keep static URL/asset rewriting, but don't patch its runtime while testing stability.
       ? rewriteHtml(text, target.href, "")
-      : rewritePage(text, target.href, clientScript(prefix));
+      // Cinejoy's app scripts are sensitive to source rewriting; keep their code intact.
+      : cinejoy
+        ? rewriteHtml(text, target.href, clientScript(prefix))
+        : rewritePage(text, target.href, clientScript(prefix));
     return new Response(html, { status: upstream.status, headers: out });
   }
   if (type.includes("text/css")) {
@@ -223,10 +228,15 @@ export async function handleProxy(request: Request): Promise<Response> {
     // on exact browser semantics and may crash if location references change.
     const ref = realReferer(request);
     let fromBraveSearch = target.hostname === "search.brave.com";
-    if (!fromBraveSearch && ref) {
-      try { fromBraveSearch = new URL(ref).hostname === "search.brave.com"; } catch { /* ignore */ }
+    let fromCinejoy = target.hostname === "cinejoy.pk" || target.hostname.endsWith(".cinejoy.pk");
+    if (ref) {
+      try {
+        const refHost = new URL(ref).hostname;
+        fromBraveSearch ||= refHost === "search.brave.com";
+        fromCinejoy ||= refHost === "cinejoy.pk" || refHost.endsWith(".cinejoy.pk");
+      } catch { /* ignore */ }
     }
-    if (fromBraveSearch) {
+    if (fromBraveSearch || fromCinejoy) {
       return new Response(upstream.body, { status: upstream.status, headers: out });
     }
     return new Response(rewriteScriptFile(await upstream.text()), {
