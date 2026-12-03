@@ -30,7 +30,7 @@ const updates = [
     icon: Gift,
     title: "Better movie-streaming compatibility",
     description:
-      "The proxy now rewrites MPEG-DASH manifests as well as HLS playlists, helping more video streams load their media segments correctly.");
+      "The proxy now rewrites MPEG-DASH manifests as well as HLS playlists, helping more video streams load their media segments correctly.",
   },
 ];
 
