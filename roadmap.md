@@ -12,6 +12,7 @@
 - [x] denisonisd.org: background helper runs, limited to that site (live connections need publishing to test)
 - [x] TikTok shows 404 (opens, videos and clicks work)
 - [x] Downloads save files from the download button and explicit download links
+- [x] APK and other binary files download when clicking ordinary site links (verified with F-Droid.apk)
 - [x] blooketbot.neocities.org gets past "Getting Token" to "Status: Ready"
 - [x] Cloudflare browser headers are preserved; cloudflare.com and developers.cloudflare.com load
 - [x] Restore the current preview build and media panels
