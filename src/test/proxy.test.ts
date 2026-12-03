@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { classify } from "@/lib/browser-routing";
 import { clientScript } from "@/lib/proxy-client-script";
 import { isAllowedTarget, isBlockedHost } from "@/lib/proxy-guard";
-import { rewriteCss, rewriteHtml, rewriteJs } from "@/lib/proxy-rewrite";
+import { rewriteCss, rewriteHtml, rewriteJs, rewriteMpd } from "@/lib/proxy-rewrite";
 import { fromProxyPath, resolveInput, toProxyUrl, unwrapNestedProxy } from "@/lib/proxy-url";
 
 describe("proxy addresses", () => {
