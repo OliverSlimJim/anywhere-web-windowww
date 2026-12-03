@@ -85,6 +85,19 @@ describe("page rewriting", () => {
     expect(html).toContain('target="_self"');
     expect(html).toContain("<!--inject-->");
   });
+  it("rewrites absolute DASH BaseURL and segment references through the proxy", () => {
+    const mpd = '<MPD><BaseURL>https://cdn.test/movie/</BaseURL><Period><SegmentTemplate media="chunk-$Number$.m4s" initialization="init.mp4" /></Period></MPD>';
+    const rewritten = rewriteMpd(mpd, "https://video.test/manifest.mpd");
+    expect(rewritten).toContain(`<BaseURL>${toProxyUrl("https://cdn.test/movie/")}</BaseURL>`);
+    expect(rewritten).toContain('media="chunk-$Number$.m4s"');
+    expect(rewritten).toContain('initialization="init.mp4"');
+  });
+  it("rewrites absolute and root-relative DASH segment URLs", () => {
+    const mpd = '<MPD><Period><SegmentURL media="/chunk.m4s" index="https://cdn.test/index" /></Period></MPD>';
+    const rewritten = rewriteMpd(mpd, "https://video.test/manifest.mpd");
+    expect(rewritten).toContain(`media="${toProxyUrl("https://video.test/chunk.m4s")}"`);
+    expect(rewritten).toContain(`index="${toProxyUrl("https://cdn.test/index")}"`);
+  });
   it("rewrites CSS urls", () => {
     expect(rewriteCss("a{background:url(/x.png)}", "https://site.test/")).toContain(
       toProxyUrl("https://site.test/x.png"),
