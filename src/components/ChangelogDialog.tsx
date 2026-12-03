@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-const CHANGELOG_VERSION = "2026-12-02-christmas";
+const CHANGELOG_VERSION = "2026-12-03-movie-streaming";
 const STORAGE_KEY = "slipstream-seen-changelog";
 
 const updates = [
@@ -28,9 +28,9 @@ const updates = [
   },
   {
     icon: Gift,
-    title: "Browser fixes included",
+    title: "Better movie-streaming compatibility",
     description:
-      "This update also includes the recent proxy navigation and service-worker routing improvements.",
+      "The proxy now rewrites MPEG-DASH manifests as well as HLS playlists, helping more video streams load their media segments correctly.");
   },
 ];
 
