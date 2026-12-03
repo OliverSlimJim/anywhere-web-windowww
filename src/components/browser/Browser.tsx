@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 
 import { FORCE_PREFIX, classify, displayAddress, entryUrl } from "@/lib/browser-routing";
+import { saveDownload } from "@/lib/download";
 import { ENGINES, HOME_ENTRY, resolveInput, toProxyUrl, unwrapNestedProxy, type Engine } from "@/lib/proxy-url";
 import { SoundCloudPanel, YouTubePanel } from "./MediaPanels";
 
@@ -329,6 +330,8 @@ function BrowserTab({
   const [loading, setLoading] = useState(false);
   const [funny, setFunny] = useState(pickFunny);
   const [swBlocked, setSwBlocked] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
   const [engine, setEngine] = useState<Engine>("brave");
   const [addr, setAddr] = useState("");
 
@@ -404,14 +407,22 @@ function BrowserTab({
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin) return;
-      const d = e.data as { __px?: number; sw?: number; url?: string; title?: string } | null;
-      if (d && d.__px && d.sw && frameRef.current?.contentWindow) {
+      const d = e.data as { __px?: number; sw?: number; url?: string; title?: string; download?: string; name?: string } | null;
+      if (!d?.__px || e.source !== frameRef.current?.contentWindow) return;
+      if (typeof d.download === "string") {
+        setDownloading(true);
+        setDownloadError("");
+        void saveDownload(d.download, d.name)
+          .catch(() => setDownloadError("The file couldn't be downloaded. Try opening it first, then use the download button."))
+          .finally(() => setDownloading(false));
+        return;
+      }
+      if (d.sw) {
         setSwBlocked(true);
         setLoading(false);
         return;
       }
-      if (!d || !d.__px || typeof d.url !== "string") return;
-      if (e.source !== frameRef.current?.contentWindow) return;
+      if (typeof d.url !== "string") return;
 
       const destination = unwrapNestedProxy(d.url);
       setLoading(false);
@@ -519,21 +530,17 @@ function BrowserTab({
     onBookmarks(marked ? bookmarks.filter((x) => x.url !== curUrl) : [...bookmarks, { url: curUrl, title: tabLabel }]);
   };
 
-  const downloadCurrent = () => {
-    if (!curUrl) return;
-    let filename = "download";
+  const downloadCurrent = async () => {
+    if (!curUrl || downloading) return;
+    setDownloading(true);
+    setDownloadError("");
     try {
-      filename = decodeURIComponent(new URL(curUrl).pathname.split("/").pop() || "download");
+      await saveDownload(curUrl);
     } catch {
-      /* Use the generic filename if the URL is unusual. */
+      setDownloadError("The file couldn't be downloaded. Check that the address points to a file you can access.");
+    } finally {
+      setDownloading(false);
     }
-    const link = document.createElement("a");
-    link.href = toProxyUrl(curUrl);
-    link.download = filename;
-    link.rel = "noopener";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
   };
 
   return (
@@ -568,8 +575,14 @@ function BrowserTab({
         <button className="chrome-btn" onClick={toggleMark} disabled={!curUrl} aria-label={marked ? "Remove bookmark" : "Add bookmark"}>
           <Star className={`h-4 w-4 ${marked ? "fill-primary text-primary" : ""}`} />
         </button>
-        <button className="chrome-btn" onClick={downloadCurrent} disabled={!curUrl} aria-label="Download current page or file" title="Download current page or file">
-          <Download className="h-4 w-4" />
+        <button
+          className="chrome-btn"
+          onClick={() => void downloadCurrent()}
+          disabled={!curUrl || downloading}
+          aria-label={downloading ? "Preparing download" : "Download current page or file"}
+          title={downloading ? "Preparing download…" : "Download current page or file"}
+        >
+          <Download className={`h-4 w-4 ${downloading ? "animate-pulse" : ""}`} />
         </button>
       </div>
       <div className="flex items-center gap-1 overflow-x-auto border-b bg-card px-3 py-1 text-xs">
@@ -588,6 +601,13 @@ function BrowserTab({
           </button>
         ))}
       </div>
+
+      {downloadError && (
+        <div role="alert" className="flex items-center gap-3 border-b bg-card px-3 py-2 text-sm text-card-foreground">
+          <span className="flex-1">{downloadError}</span>
+          <button type="button" className="rounded px-2 py-1 hover:bg-secondary" onClick={() => setDownloadError("")}>Dismiss</button>
+        </div>
+      )}
 
       <div className={`relative min-h-0 flex-1 ${view.kind === "page" ? "bg-viewport" : "bg-background"}`}>
         {loading && <div className="loading-bar" />}
@@ -663,8 +683,36 @@ function BrowserTab({
           />
         )}
 
-        {(view.kind === "yt-home" || view.kind === "yt-video") && <YouTubePanel entry={current} />}
-        {(view.kind === "sc-home" || view.kind === "sc-track") && <SoundCloudPanel entry={current} />}
+        {view.kind === "yt-home" && (
+          <YouTubePanel
+            query={view.q}
+            onOpen={navigate}
+            onFallback={(url) => navigate(FORCE_PREFIX + url)}
+          />
+        )}
+        {view.kind === "yt-video" && (
+          <YouTubePanel
+            videoId={view.id}
+            query=""
+            onOpen={navigate}
+            onFallback={(url) => navigate(FORCE_PREFIX + url)}
+          />
+        )}
+        {view.kind === "sc-home" && (
+          <SoundCloudPanel
+            query={view.q}
+            onOpen={navigate}
+            onFallback={(url) => navigate(FORCE_PREFIX + url)}
+          />
+        )}
+        {view.kind === "sc-track" && (
+          <SoundCloudPanel
+            trackUrl={view.url}
+            query=""
+            onOpen={navigate}
+            onFallback={(url) => navigate(FORCE_PREFIX + url)}
+          />
+        )}
       </div>
     </div>
   );

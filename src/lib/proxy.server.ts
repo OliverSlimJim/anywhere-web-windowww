@@ -82,10 +82,19 @@ const COPY_HEADERS = [
   "etag",
   "last-modified",
   "expires",
+  // Some APIs deliberately return a cookie in a readable header instead of Set-Cookie.
+  "x-set-cookie",
+  "access-control-expose-headers",
+  // Cloudflare uses these to request browser client hints on its normal challenge retry.
+  "accept-ch",
+  "critical-ch",
+  "cf-mitigated",
 ];
 
+// Keep Sec-CH-UA client hints: Cloudflare matches them with the visitor's User-Agent.
+// Fetch metadata and WebSocket handshake headers still describe our proxy, not the target.
 const DROP_HEADER =
-  /^(host|cookie|origin|referer|connection|keep-alive|transfer-encoding|upgrade|te|trailer|content-length|accept-encoding|priority|forwarded|cdn-loop|true-client-ip|x-real-ip|x-forwarded-.*|proxy-.*|sec-.*|cf-.*|user-agent)$/i;
+  /^(host|cookie|origin|referer|connection|keep-alive|transfer-encoding|upgrade|te|trailer|content-length|accept-encoding|priority|forwarded|cdn-loop|true-client-ip|x-real-ip|x-forwarded-.*|proxy-.*|sec-fetch-.*|sec-websocket-.*|cf-.*|user-agent)$/i;
 
 /** The real address of the proxied page that made this request, if any. */
 function realReferer(request: Request): string | null {

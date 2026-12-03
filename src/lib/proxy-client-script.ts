@@ -341,10 +341,22 @@ const SOURCE = `(function(){
     }).observe(document, { childList: true, subtree: true });
   } catch (e) {}
 
-  // Last-moment fix for clicked links and submitted forms.
+  // Route explicit download links through the outer browser. Saving a Blob there
+  // works even when the upstream server didn't label the response as an attachment.
   window.addEventListener('click', function(e){
     var a = e.target && e.target.closest ? e.target.closest('a[href],area[href]') : null;
-    if (a) fixEl(a);
+    if (a) {
+      fixEl(a);
+      if (a.hasAttribute('download')) {
+        var dl = unwrap(a.href);
+        if (/^https?:/i.test(dl)) {
+          e.preventDefault();
+          e.stopPropagation();
+          parent.postMessage({ __px: 1, download: dl, name: a.getAttribute('download') || '' }, location.origin);
+          return;
+        }
+      }
+    }
   }, true);
   window.addEventListener('submit', function(e){ if (e.target) fixEl(e.target); }, true);
 

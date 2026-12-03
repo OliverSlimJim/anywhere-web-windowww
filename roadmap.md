@@ -11,3 +11,8 @@
 - [ ] CineJoy movie servers (video players) load and play
 - [x] denisonisd.org: background helper runs, limited to that site (live connections need publishing to test)
 - [x] TikTok shows 404 (opens, videos and clicks work)
+- [x] Downloads save files from the download button and explicit download links
+- [x] blooketbot.neocities.org gets past "Getting Token" to "Status: Ready"
+- [x] Cloudflare browser headers are preserved; cloudflare.com and developers.cloudflare.com load
+- [x] Restore the current preview build and media panels
+- [ ] blooketbot game joining depends on schoolcheats.net, whose token API currently returns a Cloudflare 403

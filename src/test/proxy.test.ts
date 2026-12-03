@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { classify } from "@/lib/browser-routing";
+import { filenameFromDisposition, filenameFromUrl } from "@/lib/download";
 import { clientScript } from "@/lib/proxy-client-script";
 import { isAllowedTarget, isBlockedHost } from "@/lib/proxy-guard";
 import { rewriteCss, rewriteHtml, rewriteJs, rewriteMpd } from "@/lib/proxy-rewrite";
@@ -26,6 +27,21 @@ describe("injected proxy client script", () => {
   it("patches service-worker registration on the container prototype", () => {
     expect(script).toContain("SWP.register = patchedRegister");
     expect(script).toContain("oreg.call(this, su, opts)");
+  });
+
+  it("sends explicit page download links to the outer browser", () => {
+    expect(script).toContain("parent.postMessage({ __px: 1, download: dl");
+  });
+});
+
+describe("downloads", () => {
+  it("uses the server's UTF-8 filename and removes path separators", () => {
+    expect(filenameFromDisposition("attachment; filename*=UTF-8''holiday%20photos.zip")).toBe("holiday photos.zip");
+    expect(filenameFromDisposition('attachment; filename="../../notes.txt"')).toBe(".._.._notes.txt");
+  });
+  it("falls back to the final part of the file address", () => {
+    expect(filenameFromUrl("https://example.com/files/report%20final.pdf?x=1")).toBe("report final.pdf");
+    expect(filenameFromUrl("https://example.com/")).toBe("download");
   });
 });
 
