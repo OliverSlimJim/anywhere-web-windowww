@@ -71,7 +71,7 @@ export function rewriteMpd(text: string, base: string): string {
   out = out.replace(/<(SegmentURL|SegmentTemplate|Initialization|RepresentationIndex|Location|PatchLocation)\b([^>]*)>/gi,
     (tag: string, _name: string, attrs: string) => {
       const rewritten = attrs.replace(/\b(media|index|initialization|sourceURL|href|source)\s*=\s*(["'])(.*?)\2/gi,
-        (attr: string, _key: string, quote: string, value: string) => {
+        (attr: string, _key: string, _quote: string, value: string) => {
           if (!/^(https?:)?\/\//i.test(value) && !value.startsWith("/")) return attr;
           return attr.replace(value, rewriteUrl(value, resourceBase));
         });
