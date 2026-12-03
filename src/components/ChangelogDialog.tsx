@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Gift, Snowflake, Sparkles, TreePine } from "lucide-react";
+import { Download, Gift, Snowflake, Sparkles, TreePine } from "lucide-react";
 
 import {
   Dialog,
@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-const CHANGELOG_VERSION = "2026-12-03-movie-streaming";
+const CHANGELOG_VERSION = "2026-12-03-download-auth-compat";
 const STORAGE_KEY = "slipstream-seen-changelog";
 
 const updates = [
@@ -31,6 +31,12 @@ const updates = [
     title: "Better movie-streaming compatibility",
     description:
       "The proxy now rewrites MPEG-DASH manifests as well as HLS playlists, helping more video streams load their media segments correctly.",
+  },
+  {
+    icon: Download,
+    title: "Downloads and login compatibility",
+    description:
+      "Use the download button to save the current page or file. Cookie handling now preserves supported SameSite settings for more reliable sign-in sessions.",
   },
 ];
 
