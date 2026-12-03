@@ -3,7 +3,7 @@
 // every follow-up request also goes through /api/public/view/.
 import { isAllowedTarget } from "./proxy-guard";
 import { WORKER_SHIM, clientScript } from "./proxy-client-script";
-import { rewriteCss, rewriteHtml, rewriteM3u8, rewritePage, rewriteScriptFile, rewriteUrl } from "./proxy-rewrite";
+import { rewriteCss, rewriteHtml, rewriteM3u8, rewriteMpd, rewritePage, rewriteScriptFile, rewriteUrl } from "./proxy-rewrite";
 import { PROXY_PREFIX, decodeOrigin, fromProxyPath } from "./proxy-url";
 
 const UA =
@@ -230,6 +230,13 @@ export async function handleProxy(request: Request): Promise<Response> {
       return new Response(upstream.body, { status: upstream.status, headers: out });
     }
     return new Response(rewriteScriptFile(await upstream.text()), {
+      status: upstream.status,
+      headers: out,
+    });
+  }
+  if (type.includes("dash+xml") || target.pathname.toLowerCase().endsWith(".mpd")) {
+    out.set("content-type", "application/dash+xml; charset=utf-8");
+    return new Response(rewriteMpd(await upstream.text(), target.href), {
       status: upstream.status,
       headers: out,
     });
