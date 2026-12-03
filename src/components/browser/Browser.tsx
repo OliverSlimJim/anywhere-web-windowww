@@ -678,7 +678,7 @@ function BrowserTab({
             allow="autoplay; fullscreen; clipboard-write; encrypted-media; picture-in-picture"
             allowFullScreen
             onLoad={onFrameLoad}
-            sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-presentation allow-pointer-lock allow-orientation-lock"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-presentation allow-pointer-lock allow-orientation-lock"
             className="h-full w-full border-0"
           />
         )}
