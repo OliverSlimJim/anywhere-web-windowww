@@ -242,7 +242,17 @@ const SOURCE = `(function(){
   // ---- nested embed policy ----
   // Keep visible, ordinary site frames working, but refuse common ad-network
   // frames inside proxied pages. This is content filtering, not ad-blocker evasion.
+  function isTubiPage(){
+    try {
+      var h = new URL(ORIGIN).hostname.toLowerCase();
+      return h === 'tubitv.com' || h.slice(-11) === '.tubitv.com' ||
+        h === 'tubi.tv' || h.slice(-8) === '.tubi.tv';
+    } catch (e) { return false; }
+  }
   function blockedEmbedTarget(el, value){
+    // Tubi relies on embedded playback/ad-supported components. Don't apply
+    // Deka's extra frame filter there; the user's browser blocker still applies.
+    if (isTubiPage()) return false;
     if (!el || !/^(IFRAME|FRAME|EMBED|OBJECT)$/.test(el.tagName || '')) return false;
     try {
       var raw = unwrap(String(value || el.getAttribute('src') || el.getAttribute('data') || ''));
