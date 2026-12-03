@@ -35,6 +35,8 @@ describe("injected proxy client script", () => {
 
   it("filters common ad-network frames without disabling ordinary visible embeds", () => {
     expect(script).toContain("function blockedEmbedTarget(el, value)");
+    expect(script).toContain("function isTubiPage()");
+    expect(script).toContain("if (isTubiPage()) return false");
     expect(script).toContain("doubleclick\\.net");
     expect(script).toContain("googlesyndication\\.com");
     expect(script).toContain("data-deka-embed-blocked");
