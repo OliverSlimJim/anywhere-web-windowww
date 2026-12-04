@@ -20,7 +20,7 @@ describe("userscript URL matching", () => {
     id: "demo",
     name: "Demo",
     enabled: true,
-    code: "// ==UserScript==\\n// @match https://example.com/tools/*\\n// ==/UserScript==",
+    code: "// ==UserScript==\n// @match https://example.com/tools/*\n// ==/UserScript==",
   };
 
   it("matches enabled scripts only on the configured host and path", () => {
