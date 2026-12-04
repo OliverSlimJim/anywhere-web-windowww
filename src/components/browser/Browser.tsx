@@ -21,6 +21,8 @@ import {
   Trash2,
   Puzzle,
   Settings,
+  ExternalLink,
+  ShieldCheck,
 } from "lucide-react";
 
 import { CHROME_STORE_ENTRY, FORCE_PREFIX, classify, displayAddress, entryUrl } from "@/lib/browser-routing";
@@ -343,6 +345,8 @@ function BrowserTab({
   const [scriptsReady, setScriptsReady] = useState(false);
   const [showUserscripts, setShowUserscripts] = useState(false);
   const [showTools, setShowTools] = useState(false);
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const [siteIssue, setSiteIssue] = useState("");
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const pending = useRef(false);
@@ -384,6 +388,7 @@ function BrowserTab({
       pending.current = true;
       setLoading(true);
       setSwBlocked(false);
+      setSiteIssue("");
       setTitle("");
       setFrameSrc(toProxyUrl(v.url));
       setFrameKey((k) => k + 1);
@@ -488,10 +493,21 @@ function BrowserTab({
     setLoading(false);
     pending.current = false;
     let t = "";
+    let bodyText = "";
     try {
-      t = frameRef.current?.contentDocument?.title ?? "";
+      const doc = frameRef.current?.contentDocument;
+      t = doc?.title ?? "";
+      bodyText = doc?.body?.innerText ?? "";
     } catch {
       /* ignore */
+    }
+    const pageText = String(t + " " + bodyText).toLowerCase();
+    if (/just a moment|verify (that )?you are human|security verification|checking your browser|performing security verification|captcha|cf-ray|cloudflare ray id/.test(pageText)) {
+      setSiteIssue("This site is asking for browser or human verification. The proxy preview cannot complete every verification flow.");
+    } else if (/\b404\b|page not found|not found|access denied|\b403 forbidden\b|unable to connect|this site can.t be reached/.test(pageText)) {
+      setSiteIssue("The page reports an access or not-found error. This may be the site's response rather than a browser crash.");
+    } else {
+      setSiteIssue("");
     }
     if (!t) {
       try {
@@ -551,6 +567,20 @@ function BrowserTab({
     onBookmarks(marked ? bookmarks.filter((x) => x.url !== curUrl) : [...bookmarks, { url: curUrl, title: tabLabel }]);
   };
 
+  // True top-level navigation: no iframe and no server proxy. The app is left
+  // in this tab, and the browser Back button returns to it.
+  const openNormally = () => {
+    if (!curUrl) return;
+    try {
+      const target = new URL(curUrl);
+      if (target.protocol !== "https:" && target.protocol !== "http:") return;
+      window.location.assign(target.href);
+    } catch {
+      setSiteIssue("That address could not be opened as a normal website URL.");
+      setShowDiagnostics(true);
+    }
+  };
+
   const downloadCurrent = async () => {
     if (!curUrl || downloading) return;
     setDownloading(true);
@@ -596,6 +626,9 @@ function BrowserTab({
         <button className="chrome-btn" onClick={toggleMark} disabled={!curUrl} aria-label={marked ? "Remove bookmark" : "Add bookmark"}>
           <Star className={`h-4 w-4 ${marked ? "fill-primary text-primary" : ""}`} />
         </button>
+        <button className="chrome-btn" onClick={openNormally} disabled={!curUrl} aria-label="Open normally in this tab" title="Open directly in this tab (no proxy or embed)">
+          <ExternalLink className="h-4 w-4" />
+        </button>
         <div className="relative">
           <button className="chrome-btn" onClick={() => setShowTools((open) => !open)} aria-label="Tools" title="Tools" aria-expanded={showTools}>
             <Settings className={`h-4 w-4 ${downloading ? "animate-pulse" : ""}`} />
@@ -605,6 +638,10 @@ function BrowserTab({
               <button className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50" onClick={() => { setShowTools(false); void downloadCurrent(); }} disabled={!curUrl || downloading}>
                 <Download className="h-4 w-4" />
                 {downloading ? "Preparing download…" : "Downloads"}
+              </button>
+              <button className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-secondary" onClick={() => { setShowTools(false); setShowDiagnostics(true); }}>
+                <ShieldCheck className="h-4 w-4" />
+                Site diagnostics
               </button>
               <button className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-secondary" onClick={() => { setShowTools(false); setShowUserscripts(true); }}>
                 <Code2 className="h-4 w-4" />
@@ -639,6 +676,29 @@ function BrowserTab({
       )}
 
       <div className={`relative min-h-0 flex-1 ${view.kind === "page" ? "bg-viewport" : "bg-background"}`}>
+        {showDiagnostics && (
+          <div className="absolute inset-0 z-30 overflow-y-auto bg-background/95 p-4 sm:p-6">
+            <div className="mx-auto max-w-xl rounded-xl border border-border bg-card p-5 text-card-foreground shadow-xl">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 text-lg font-semibold"><ShieldCheck className="h-5 w-5 text-primary" /> Site diagnostics</h2>
+                <button type="button" className="chrome-btn" onClick={() => setShowDiagnostics(false)} aria-label="Close diagnostics"><X className="h-4 w-4" /></button>
+              </div>
+              <p className="break-all text-sm"><strong>Address:</strong> {curUrl || "Deka Browser home"}</p>
+              <p className="mt-3 text-sm"><strong>Loading method:</strong> {view.kind === "page" ? "Proxy preview inside an iframe" : "Built-in page"}</p>
+              <p className="mt-3 text-sm"><strong>Current finding:</strong> {siteIssue || (loading ? "The page is still loading." : view.kind === "page" ? "No known verification or error message detected. Some failures are not visible to the parent page." : "No website error to diagnose on this screen.")}</p>
+              <div className="mt-4 rounded-lg bg-secondary/70 p-3 text-sm">
+                <p className="font-medium">Native Browser Mode</p>
+                <p className="mt-1 text-muted-foreground">Open the site as a normal top-level page in this same browser tab. It will not be embedded or routed through Deka's proxy, so the website can use the browser's regular JavaScript, storage, cookies, redirects, and verification flow. This temporarily leaves Deka Browser; use the browser Back button to return.</p>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button type="button" className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50" onClick={openNormally} disabled={!curUrl}>
+                  <ExternalLink className="h-4 w-4" /> Open normally in this tab
+                </button>
+                <button type="button" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-secondary" onClick={() => { setShowDiagnostics(false); reload(); }}>Retry proxy preview</button>
+              </div>
+            </div>
+          </div>
+        )}
         {loading && <div className="loading-bar" />}
         {loading && view.kind === "page" && <LoadingOverlay message={funny} />}
 
@@ -729,6 +789,14 @@ function BrowserTab({
             <button type="button" className="rounded-md bg-primary px-3 py-1 text-primary-foreground" onClick={() => setSwBlocked(false)}>
               Dismiss
             </button>
+          </div>
+        )}
+
+        {view.kind === "page" && siteIssue && !showDiagnostics && (
+          <div role="status" className="absolute inset-x-0 top-0 z-10 flex flex-wrap items-center gap-3 border-b border-border bg-card px-4 py-2 text-sm text-card-foreground">
+            <span className="flex-1">{siteIssue}</span>
+            <button type="button" className="rounded-md border border-border px-3 py-1 hover:bg-secondary" onClick={() => setShowDiagnostics(true)}>Details</button>
+            <button type="button" className="rounded-md bg-primary px-3 py-1 text-primary-foreground" onClick={openNormally}>Open normally</button>
           </div>
         )}
 
