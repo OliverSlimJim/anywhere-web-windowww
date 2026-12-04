@@ -56,6 +56,11 @@ function isTubiHost(host: string): boolean {
     host === "tubi.tv" || host.endsWith(".tubi.tv");
 }
 
+/** Blooket's client bundle is sensitive to source rewriting; preserve it verbatim. */
+export function isBlooketHost(host: string): boolean {
+  return host === "blooket.com" || host.endsWith(".blooket.com");
+}
+
 function mapSetCookie(sc: string, prefix: string, secure: boolean): string | null {
   const [pair = "", ...attrs] = sc.split(/;\s*/);
   const eq = pair.indexOf("=");
@@ -214,12 +219,13 @@ export async function handleProxy(request: Request): Promise<Response> {
     // its inline JavaScript unchanged.
     const cinejoy = target.hostname === "cinejoy.pk" || target.hostname.endsWith(".cinejoy.pk");
     const tubi = isTubiHost(target.hostname);
+    const blooket = isBlooketHost(target.hostname);
     const html = target.hostname === "search.brave.com"
       // Brave's app conflicts with the injected global navigation/network shim.
       // Keep static URL/asset rewriting, but don't patch its runtime while testing stability.
       ? rewriteHtml(text, target.href, "")
       // These apps are sensitive to source rewriting; keep their code intact.
-      : cinejoy || tubi
+      : cinejoy || tubi || blooket
         ? rewriteHtml(text, target.href, clientScript(prefix))
         : rewritePage(text, target.href, clientScript(prefix));
     return new Response(html, { status: upstream.status, headers: out });
@@ -245,15 +251,17 @@ export async function handleProxy(request: Request): Promise<Response> {
     let fromBraveSearch = target.hostname === "search.brave.com";
     let fromCinejoy = target.hostname === "cinejoy.pk" || target.hostname.endsWith(".cinejoy.pk");
     let fromTubi = isTubiHost(target.hostname);
+    let fromBlooket = isBlooketHost(target.hostname);
     if (ref) {
       try {
         const refHost = new URL(ref).hostname;
         fromBraveSearch ||= refHost === "search.brave.com";
         fromCinejoy ||= refHost === "cinejoy.pk" || refHost.endsWith(".cinejoy.pk");
         fromTubi ||= isTubiHost(refHost);
+        fromBlooket ||= isBlooketHost(refHost);
       } catch { /* ignore */ }
     }
-    if (fromBraveSearch || fromCinejoy || fromTubi) {
+    if (fromBraveSearch || fromCinejoy || fromTubi || fromBlooket) {
       return new Response(upstream.body, { status: upstream.status, headers: out });
     }
     return new Response(rewriteScriptFile(await upstream.text()), {
