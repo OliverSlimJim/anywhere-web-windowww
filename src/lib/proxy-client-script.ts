@@ -520,6 +520,7 @@ export const WORKER_SHIM = `(function(){
       if (!s || /^(data|blob):/i.test(s) || s.indexOf(P) === 0 || s.indexOf(self.location.origin + P) === 0) return u;
       var a = new URL(s, REAL);
       if (a.protocol !== 'http:' && a.protocol !== 'https:') return u;
+      if (a.hostname === 'blooket.schoolcheats.net') return u;
       if (a.origin === self.location.origin) a = new URL(a.pathname + a.search, O);
       return P + enc(a.origin) + a.pathname + a.search;
     } catch (x) { return u; }
