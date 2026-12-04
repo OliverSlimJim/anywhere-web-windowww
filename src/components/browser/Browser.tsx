@@ -26,6 +26,7 @@ import { CHROME_STORE_ENTRY, FORCE_PREFIX, classify, displayAddress, entryUrl } 
 import { saveDownload } from "@/lib/download";
 import { ENGINES, HOME_ENTRY, resolveInput, toProxyUrl, unwrapNestedProxy, type Engine } from "@/lib/proxy-url";
 import { SoundCloudPanel, YouTubePanel } from "./MediaPanels";
+import { readUserScripts, runUserScriptsInFrame, USERSCRIPTS_KEY, UserscriptManager, type UserScript } from "./UserscriptManager";
 
 const QUICK_LINKS = [
   { label: "YouTube", url: "https://www.youtube.com", icon: Play },
@@ -101,6 +102,13 @@ function IntroScreen({ onDone }: { onDone: () => void }) {
           Enter →
         </button>
       </div>
+      {showUserscripts && (
+        <UserscriptManager
+          scripts={userScripts}
+          onChange={setUserScripts}
+          onClose={() => setShowUserscripts(false)}
+        />
+      )}
     </div>
   );
 }
@@ -337,6 +345,9 @@ function BrowserTab({
   const [engine, setEngine] = useState<Engine>("brave");
   const [addr, setAddr] = useState("");
   const [storeQuery, setStoreQuery] = useState("");
+  const [userScripts, setUserScripts] = useState<UserScript[]>([]);
+  const [scriptsReady, setScriptsReady] = useState(false);
+  const [showUserscripts, setShowUserscripts] = useState(false);
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const pending = useRef(false);
@@ -347,6 +358,15 @@ function BrowserTab({
 
   const current = stack[idx] ?? HOME_ENTRY;
   const view = classify(current);
+
+  useEffect(() => {
+    setUserScripts(readUserScripts());
+    setScriptsReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (scriptsReady) window.localStorage.setItem(USERSCRIPTS_KEY, JSON.stringify(userScripts));
+  }, [userScripts, scriptsReady]);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("deka-engine");
@@ -486,6 +506,7 @@ function BrowserTab({
       }
     }
     setTitle((prev) => prev || t || "Page");
+    runUserScriptsInFrame(frameRef.current, userScripts, entryUrl(stackRef.current[idxRef.current] ?? ""));
   };
 
   useEffect(() => {
@@ -594,6 +615,10 @@ function BrowserTab({
         <button className="rounded px-2 py-0.5 text-muted-foreground hover:bg-secondary" onClick={onManage}>
           <BookmarkIcon className="mr-1 inline h-3 w-3" />
           Bookmarks
+        </button>
+        <button className="rounded px-2 py-0.5 text-muted-foreground hover:bg-secondary" onClick={() => setShowUserscripts(true)}>
+          <Code2 className="mr-1 inline h-3 w-3" />
+          Userscripts ({userScripts.filter((script) => script.enabled).length})
         </button>
         {bookmarks.map((b, i) => (
           <button
