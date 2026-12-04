@@ -566,6 +566,14 @@ function BrowserTab({
   });
 
   const curUrl = view.kind === "home" || view.kind === "chrome-store" ? "" : entryUrl(current);
+  let helperHost = "";
+  try {
+    helperHost = new URL(curUrl).hostname.toLowerCase().replace(/^www\\./, "");
+  } catch {
+    /* no site-specific helper on internal or invalid addresses */
+  }
+  const isSnokido = helperHost === "snokido.com" || helperHost.endsWith(".snokido.com");
+  const isKahootSi = helperHost === "kahoot.si" || helperHost.endsWith(".kahoot.si");
   const marked = !!curUrl && bookmarks.some((x) => x.url === curUrl);
   const toggleMark = () => {
     if (!curUrl) return;
@@ -646,7 +654,7 @@ function BrowserTab({
               </button>
               <button className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-secondary" onClick={() => { setShowTools(false); setShowDiagnostics(true); }}>
                 <ShieldCheck className="h-4 w-4" />
-                Site diagnostics
+                Site helper & diagnostics
               </button>
               <button className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-secondary" onClick={() => { setShowTools(false); setShowUserscripts(true); }}>
                 <Code2 className="h-4 w-4" />
@@ -691,6 +699,28 @@ function BrowserTab({
               <p className="break-all text-sm"><strong>Address:</strong> {curUrl || "Deka Browser home"}</p>
               <p className="mt-3 text-sm"><strong>Loading method:</strong> {view.kind === "page" ? "Proxy preview inside an iframe" : "Built-in page"}</p>
               <p className="mt-3 text-sm"><strong>Current finding:</strong> {siteIssue || (loading ? "The page is still loading." : view.kind === "page" ? "No known verification or error message detected. Some failures are not visible to the parent page." : "No website error to diagnose on this screen.")}</p>
+              {isSnokido && (
+                <div className="mt-4 rounded-lg border border-border bg-secondary/50 p-3 text-sm">
+                  <p className="font-medium">Game compatibility helper</p>
+                  <p className="mt-1 text-muted-foreground">Browser games can depend on large JavaScript bundles, audio, keyboard input, fullscreen, and assets from other hosts. The proxy may rewrite or block something the game needs. Try opening Snokido as a normal page in this same tab so Chrome handles the game directly.</p>
+                  <button type="button" className="mt-3 inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground" onClick={openNormally} disabled={!curUrl}>
+                    <ExternalLink className="h-4 w-4" /> Open game normally
+                  </button>
+                </div>
+              )}
+              {isKahootSi && (
+                <div role="alert" className="mt-4 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
+                  <p className="font-medium">Domain safety warning</p>
+                  <p className="mt-1 text-muted-foreground">kahoot.si is not Kahoot!’s official domain. An independent scan has raised concerns about this site, so don’t enter your password or personal information there. Use the official Kahoot! service instead.</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground" onClick={() => navigate("https://kahoot.com")}>Open official Kahoot!</button>
+                    <button type="button" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-secondary" onClick={() => navigate("https://kahoot.it")}>Join a game</button>
+                  </div>
+                </div>
+              )}
+              {!isSnokido && !isKahootSi && (
+                <p className="mt-4 rounded-lg bg-secondary/50 p-3 text-sm text-muted-foreground">Site helper: this page has no special rule. Use “Open normally in this tab” to test it outside the proxy, or retry the proxy preview to compare behavior.</p>
+              )}
               <div className="mt-4 rounded-lg bg-secondary/70 p-3 text-sm">
                 <p className="font-medium">Native Browser Mode</p>
                 <p className="mt-1 text-muted-foreground">Open the site as a normal top-level page in this same browser tab. It will not be embedded or routed through Deka's proxy, so the website can use the browser's regular JavaScript, storage, cookies, redirects, and verification flow. This temporarily leaves Deka Browser; use the browser Back button to return.</p>
