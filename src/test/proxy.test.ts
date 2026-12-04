@@ -37,6 +37,8 @@ describe("Cloudflare challenge detection", () => {
 
   it("recognizes common challenge markup and leaves ordinary pages alone", () => {
     expect(isCloudflareChallenge(new Headers(), "<title>Just a moment...</title><script src='/cdn-cgi/challenge-platform/x'></script>")).toBe(true);
+    expect(isCloudflareChallenge(new Headers(), "<p>Enable JavaScript and cookies to continue</p>")).toBe(true);
+    expect(isCloudflareChallenge(new Headers(), "<title>Attention Required! | Cloudflare</title>")).toBe(true);
     expect(isCloudflareChallenge(new Headers(), "<title>Blooket</title><main>Welcome</main>")).toBe(false);
   });
 });
