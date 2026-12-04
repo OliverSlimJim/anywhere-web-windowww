@@ -20,6 +20,7 @@ import {
   Bookmark as BookmarkIcon,
   Trash2,
   Puzzle,
+  Settings,
 } from "lucide-react";
 
 import { CHROME_STORE_ENTRY, FORCE_PREFIX, classify, displayAddress, entryUrl } from "@/lib/browser-routing";
@@ -102,13 +103,6 @@ function IntroScreen({ onDone }: { onDone: () => void }) {
           Enter →
         </button>
       </div>
-      {showUserscripts && (
-        <UserscriptManager
-          scripts={userScripts}
-          onChange={setUserScripts}
-          onClose={() => setShowUserscripts(false)}
-        />
-      )}
     </div>
   );
 }
@@ -348,6 +342,7 @@ function BrowserTab({
   const [userScripts, setUserScripts] = useState<UserScript[]>([]);
   const [scriptsReady, setScriptsReady] = useState(false);
   const [showUserscripts, setShowUserscripts] = useState(false);
+  const [showTools, setShowTools] = useState(false);
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const pending = useRef(false);
@@ -601,24 +596,28 @@ function BrowserTab({
         <button className="chrome-btn" onClick={toggleMark} disabled={!curUrl} aria-label={marked ? "Remove bookmark" : "Add bookmark"}>
           <Star className={`h-4 w-4 ${marked ? "fill-primary text-primary" : ""}`} />
         </button>
-        <button
-          className="chrome-btn"
-          onClick={() => void downloadCurrent()}
-          disabled={!curUrl || downloading}
-          aria-label={downloading ? "Preparing download" : "Download current page or file"}
-          title={downloading ? "Preparing download…" : "Download current page or file"}
-        >
-          <Download className={`h-4 w-4 ${downloading ? "animate-pulse" : ""}`} />
-        </button>
+        <div className="relative">
+          <button className="chrome-btn" onClick={() => setShowTools((open) => !open)} aria-label="Tools" title="Tools" aria-expanded={showTools}>
+            <Settings className={`h-4 w-4 ${downloading ? "animate-pulse" : ""}`} />
+          </button>
+          {showTools && (
+            <div className="absolute right-0 top-full z-40 mt-2 w-48 rounded-lg border border-border bg-card p-1 text-card-foreground shadow-xl">
+              <button className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50" onClick={() => { setShowTools(false); void downloadCurrent(); }} disabled={!curUrl || downloading}>
+                <Download className="h-4 w-4" />
+                {downloading ? "Preparing download…" : "Downloads"}
+              </button>
+              <button className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-secondary" onClick={() => { setShowTools(false); setShowUserscripts(true); }}>
+                <Code2 className="h-4 w-4" />
+                User Scripts ({userScripts.filter((script) => script.enabled).length})
+              </button>
+            </div>
+          )}
+        </div>
       </div>
       <div className="flex items-center gap-1 overflow-x-auto border-b bg-card px-3 py-1 text-xs">
         <button className="rounded px-2 py-0.5 text-muted-foreground hover:bg-secondary" onClick={onManage}>
           <BookmarkIcon className="mr-1 inline h-3 w-3" />
           Bookmarks
-        </button>
-        <button className="rounded px-2 py-0.5 text-muted-foreground hover:bg-secondary" onClick={() => setShowUserscripts(true)}>
-          <Code2 className="mr-1 inline h-3 w-3" />
-          Userscripts ({userScripts.filter((script) => script.enabled).length})
         </button>
         {bookmarks.map((b, i) => (
           <button
@@ -778,6 +777,13 @@ function BrowserTab({
           />
         )}
       </div>
+      {showUserscripts && (
+        <UserscriptManager
+          scripts={userScripts}
+          onChange={setUserScripts}
+          onClose={() => setShowUserscripts(false)}
+        />
+      )}
     </div>
   );
 }
