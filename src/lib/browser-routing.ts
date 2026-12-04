@@ -46,8 +46,11 @@ export function unwrapNestedProxy(raw: string): string {
 }
 
 
+export const CHROME_STORE_ENTRY = "about:chrome-store";
+
 export type View =
   | { kind: "home" }
+  | { kind: "chrome-store" }
   | { kind: "page"; url: string }
   | { kind: "yt-home"; q: string }
   | { kind: "yt-video"; id: string }
@@ -78,6 +81,7 @@ export function entryUrl(entry: string): string {
 
 export function classify(entry: string): View {
   if (entry === HOME_ENTRY) return { kind: "home" };
+  if (entry === CHROME_STORE_ENTRY) return { kind: "chrome-store" };
   if (entry.startsWith(FORCE_PREFIX)) {
     const forced = unwrapNestedProxy(entry.slice(FORCE_PREFIX.length));
     return { kind: "page", url: forced };
