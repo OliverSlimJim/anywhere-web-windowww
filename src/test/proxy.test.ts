@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { classify } from "@/lib/browser-routing";
+import { CHROME_STORE_ENTRY, classify } from "@/lib/browser-routing";
 import { filenameFromDisposition, filenameFromUrl } from "@/lib/download";
 import { clientScript } from "@/lib/proxy-client-script";
 import { isBlooketHost } from "@/lib/proxy.server";
 import { isAllowedTarget, isBlockedHost } from "@/lib/proxy-guard";
 import { rewriteCss, rewriteHtml, rewriteJs, rewriteMpd } from "@/lib/proxy-rewrite";
 import { fromProxyPath, resolveInput, toProxyUrl, unwrapNestedProxy } from "@/lib/proxy-url";
+
+describe("built-in Chrome Web Store panel", () => {
+  it("classifies the store panel as an internal view", () => {
+    expect(classify(CHROME_STORE_ENTRY)).toEqual({ kind: "chrome-store" });
+  });
+});
 
 describe("Blooket host detection", () => {
   it("matches Blooket and its subdomains without matching lookalike domains", () => {
