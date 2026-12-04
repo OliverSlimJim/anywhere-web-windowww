@@ -5,6 +5,7 @@ import { filenameFromDisposition, filenameFromUrl } from "@/lib/download";
 import { clientScript } from "@/lib/proxy-client-script";
 import { isBlooketHost } from "@/lib/proxy.server";
 import { isAllowedTarget, isBlockedHost } from "@/lib/proxy-guard";
+import { userScriptMatches, type UserScript } from "@/components/browser/UserscriptManager";
 import { rewriteCss, rewriteHtml, rewriteJs, rewriteMpd } from "@/lib/proxy-rewrite";
 import { fromProxyPath, resolveInput, toProxyUrl, unwrapNestedProxy } from "@/lib/proxy-url";
 
@@ -14,6 +15,21 @@ describe("built-in Chrome Web Store panel", () => {
   });
 });
 
+describe("userscript URL matching", () => {
+  const script: UserScript = {
+    id: "demo",
+    name: "Demo",
+    enabled: true,
+    code: "// ==UserScript==\\n// @match https://example.com/tools/*\\n// ==/UserScript==",
+  };
+
+  it("matches enabled scripts only on the configured host and path", () => {
+    expect(userScriptMatches(script, "https://example.com/tools/page")).toBe(true);
+    expect(userScriptMatches(script, "https://example.com/other")).toBe(false);
+    expect(userScriptMatches(script, "https://other.example/tools/page")).toBe(false);
+    expect(userScriptMatches({ ...script, enabled: false }, "https://example.com/tools/page")).toBe(false);
+  });
+});
 describe("Blooket host detection", () => {
   it("matches Blooket and its subdomains without matching lookalike domains", () => {
     expect(isBlooketHost("blooket.com")).toBe(true);
