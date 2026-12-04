@@ -22,7 +22,7 @@ import {
   Puzzle,
 } from "lucide-react";
 
-import { FORCE_PREFIX, classify, displayAddress, entryUrl } from "@/lib/browser-routing";
+import { CHROME_STORE_ENTRY, FORCE_PREFIX, classify, displayAddress, entryUrl } from "@/lib/browser-routing";
 import { saveDownload } from "@/lib/download";
 import { ENGINES, HOME_ENTRY, resolveInput, toProxyUrl, unwrapNestedProxy, type Engine } from "@/lib/proxy-url";
 import { SoundCloudPanel, YouTubePanel } from "./MediaPanels";
@@ -34,7 +34,7 @@ const QUICK_LINKS = [
   { label: "ChatGPT", url: "https://chatgpt.com", icon: MessageCircle },
   { label: "News", url: "https://news.ycombinator.com", icon: Newspaper },
   { label: "GitHub", url: "https://github.com", icon: Code2 },
-  { label: "Chrome Web Store", url: "https://chromewebstore.google.com", icon: Puzzle },
+  { label: "Chrome Web Store", url: CHROME_STORE_ENTRY, icon: Puzzle },
 ];
 
 const FUNNY_MESSAGES = [
@@ -336,6 +336,7 @@ function BrowserTab({
   const [downloadError, setDownloadError] = useState("");
   const [engine, setEngine] = useState<Engine>("brave");
   const [addr, setAddr] = useState("");
+  const [storeQuery, setStoreQuery] = useState("");
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const pending = useRef(false);
@@ -515,7 +516,9 @@ function BrowserTab({
   const tabLabel =
     view.kind === "home"
       ? "New tab"
-      : view.kind === "yt-home" || view.kind === "yt-video"
+      : view.kind === "chrome-store"
+        ? "Chrome Web Store"
+        : view.kind === "yt-home" || view.kind === "yt-video"
         ? "YouTube"
         : view.kind === "sc-home" || view.kind === "sc-track"
           ? "SoundCloud"
@@ -525,7 +528,7 @@ function BrowserTab({
     onInfo(tabLabel, current);
   });
 
-  const curUrl = view.kind === "home" ? "" : entryUrl(current);
+  const curUrl = view.kind === "home" || view.kind === "chrome-store" ? "" : entryUrl(current);
   const marked = !!curUrl && bookmarks.some((x) => x.url === curUrl);
   const toggleMark = () => {
     if (!curUrl) return;
@@ -554,7 +557,7 @@ function BrowserTab({
         <button className="chrome-btn" onClick={() => go(1)} disabled={idx >= stack.length - 1} aria-label="Forward">
           <ArrowRight className="h-4 w-4" />
         </button>
-        <button className="chrome-btn" onClick={reload} disabled={view.kind === "home"} aria-label="Reload">
+        <button className="chrome-btn" onClick={reload} disabled={view.kind === "home" || view.kind === "chrome-store"} aria-label="Reload">
           <RotateCw className="h-4 w-4" />
         </button>
         <button className="chrome-btn" onClick={() => navigate(HOME_ENTRY)} aria-label="Home">
@@ -614,6 +617,40 @@ function BrowserTab({
       <div className={`relative min-h-0 flex-1 ${view.kind === "page" ? "bg-viewport" : "bg-background"}`}>
         {loading && <div className="loading-bar" />}
         {loading && view.kind === "page" && <LoadingOverlay message={funny} />}
+
+        {view.kind === "chrome-store" && (
+          <div className="home-surface flex h-full flex-col items-center justify-center gap-6 overflow-y-auto bg-background px-4 py-10">
+            <div className="text-center">
+              <Puzzle className="mx-auto mb-3 h-10 w-10 text-primary" />
+              <h1 className="font-display text-3xl font-bold text-foreground">Chrome Web Store</h1>
+              <p className="mt-2 max-w-lg text-sm text-muted-foreground">
+                Search extension listings and open them in this browser preview. Installing an extension still has to happen through Chrome itself.
+              </p>
+            </div>
+            <form
+              className="address-field h-12 w-full max-w-xl flex-none font-sans text-base"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = storeQuery.trim();
+                if (q) navigate("https://chromewebstore.google.com/search/" + encodeURIComponent(q));
+              }}
+            >
+              <Search className="h-4 w-4 text-muted-foreground" />
+              <input
+                value={storeQuery}
+                onChange={(e) => setStoreQuery(e.target.value)}
+                placeholder="Search Chrome extensions"
+                aria-label="Search Chrome Web Store"
+                className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
+              />
+              <button type="submit" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">Search</button>
+            </form>
+            <button className="quick-tile" onClick={() => navigate("https://chromewebstore.google.com")}>
+              <Puzzle className="h-5 w-5 text-primary" />
+              Browse store home
+            </button>
+          </div>
+        )}
 
         {view.kind === "home" && (
           <div className="home-surface flex h-full flex-col items-center justify-center gap-8 overflow-y-auto bg-background px-4 py-10">
