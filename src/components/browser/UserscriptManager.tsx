@@ -55,12 +55,9 @@ export function userScriptMatches(script: UserScript, url: string): boolean {
       : host === domain;
     if (!hostMatches) return false;
     const pathPattern = match[3] || "/*";
-    const escaped = pathPattern.split("*").map((part) => part.replace(/[.+?^${}()|[\\]\\\\]/g, "\\    if (domain.startsWith("*.")) {
-      const base = domain.slice(2);
-      return host === base || host.endsWith("." + base);
-    }
-    return host === domain;")).join(".*");
-    return new RegExp("^" + escaped + "$").test(new URL(url).pathname + new URL(url).search);
+    const escaped = pathPattern.split("*").map((part) => part.replaceAll(".", "\\.")).join(".*");
+    const parsed = new URL(url);
+    return new RegExp("^" + escaped + "$").test(parsed.pathname + parsed.search);
   });
 }
 
