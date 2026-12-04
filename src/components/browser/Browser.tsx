@@ -502,7 +502,8 @@ function BrowserTab({
       /* ignore */
     }
     const pageText = String(t + " " + bodyText).toLowerCase();
-    if (/just a moment|verify (that )?you are human|security verification|checking your browser|performing security verification|captcha|cf-ray|cloudflare ray id/.test(pageText)) {
+    const isChallenge = /just a moment|verify (that )?you are human|security verification|checking your browser|performing security verification|captcha|cf-ray|cloudflare ray id/.test(pageText);
+    if (isChallenge) {
       setSiteIssue("This site is asking for browser or human verification. The proxy preview cannot complete every verification flow.");
     } else if (/\b404\b|page not found|not found|access denied|\b403 forbidden\b|unable to connect|this site can.t be reached/.test(pageText)) {
       setSiteIssue("The page reports an access or not-found error. This may be the site's response rather than a browser crash.");
@@ -517,7 +518,11 @@ function BrowserTab({
       }
     }
     setTitle((prev) => prev || t || "Page");
-    runUserScriptsInFrame(frameRef.current, userScripts, entryUrl(stackRef.current[idxRef.current] ?? ""));
+    // Do not run user scripts on security challenge pages; they may interfere
+    // with the site's own verification flow.
+    if (!isChallenge) {
+      runUserScriptsInFrame(frameRef.current, userScripts, entryUrl(stackRef.current[idxRef.current] ?? ""));
+    }
   };
 
   useEffect(() => {
