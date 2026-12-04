@@ -45,14 +45,22 @@ export function userScriptMatches(script: UserScript, url: string): boolean {
   if (!patterns.length) return false;
   return patterns.some((pattern) => {
     if (pattern === "<all_urls>") return true;
-    const match = pattern.match(/^https?:\\/\\/([^/]+)(?:\\/.*)?$/i);
+    const match = pattern.match(/^(https?):\/\/([^/]+)(\/.*)?$/i);
     if (!match) return false;
-    const domain = match[1]!.toLowerCase();
-    if (domain.startsWith("*.")) {
+    const scheme = match[1]!.toLowerCase();
+    if (new URL(url).protocol !== scheme + ":") return false;
+    const domain = match[2]!.toLowerCase();
+    const hostMatches = domain.startsWith("*.")
+      ? host === domain.slice(2) || host.endsWith("." + domain.slice(2))
+      : host === domain;
+    if (!hostMatches) return false;
+    const pathPattern = match[3] || "/*";
+    const escaped = pathPattern.split("*").map((part) => part.replace(/[.+?^${}()|[\\]\\\\]/g, "\\    if (domain.startsWith("*.")) {
       const base = domain.slice(2);
       return host === base || host.endsWith("." + base);
     }
-    return host === domain;
+    return host === domain;")).join(".*");
+    return new RegExp("^" + escaped + "$").test(new URL(url).pathname + new URL(url).search);
   });
 }
 
@@ -69,7 +77,7 @@ export function runUserScriptsInFrame(frame: HTMLIFrameElement | null, scripts: 
     if (!userScriptMatches(script, url)) continue;
     const element = doc.createElement("script");
     element.dataset.dekaUserscript = script.id;
-    element.textContent = `try {\n${script.code.replace(/<\\/script/gi, "<\\\\/script")}\n} catch (error) { console.error("[Deka userscript]", error); }`;
+    element.textContent = "try {\n" + script.code + "\n} catch (error) { console.error(\"[Deka userscript]\", error); }";
     (doc.head ?? doc.documentElement).appendChild(element);
     element.remove();
   }
