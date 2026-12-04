@@ -61,6 +61,12 @@ export function isBlooketHost(host: string): boolean {
   return host === "blooket.com" || host.endsWith(".blooket.com");
 }
 
+/** Detect Cloudflare's own challenge response so its HTML isn't altered by our page shims. */
+export function isCloudflareChallenge(headers: Headers, html: string): boolean {
+  if ((headers.get("cf-mitigated") ?? "").toLowerCase() === "challenge") return true;
+  return /<title>\s*just a moment|cf-chl-|challenge-platform\/|__cf_chl_/i.test(html);
+}
+
 function mapSetCookie(sc: string, prefix: string, secure: boolean): string | null {
   const [pair = "", ...attrs] = sc.split(/;\s*/);
   const eq = pair.indexOf("=");
@@ -99,6 +105,7 @@ const COPY_HEADERS = [
   "accept-ch",
   "critical-ch",
   "cf-mitigated",
+  "cf-ray",
 ];
 
 // Keep Sec-CH-UA client hints: Cloudflare matches them with the visitor's User-Agent.
@@ -213,6 +220,15 @@ export async function handleProxy(request: Request): Promise<Response> {
 
   if (type.includes("text/html") || type.includes("application/xhtml")) {
     const text = await upstream.text();
+
+    // Cloudflare challenge pages need their original scripts and markup to run.
+    // Don't inject our navigation/network shim or rewrite their HTML; this can
+    // preserve a legitimate challenge flow, but cannot make a proxy pass it.
+    if (isCloudflareChallenge(upstream.headers, text)) {
+      out.set("content-type", upstream.headers.get("content-type") ?? "text/html; charset=utf-8");
+      return new Response(text, { status: upstream.status, headers: out });
+    }
+
     out.set("content-type", "text/html; charset=utf-8");
     // Brave Search is a complex SPA; rewriting its own location references can
     // break startup. Keep URL/asset rewriting and the proxy helper, but leave
