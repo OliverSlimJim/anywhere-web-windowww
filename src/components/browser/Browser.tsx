@@ -672,7 +672,7 @@ function BrowserTab({
                 className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
               />
             </form>
-            <div className="grid w-full max-w-xl grid-cols-3 gap-3 sm:grid-cols-6">
+            <div className="grid w-full max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7">
               {QUICK_LINKS.map(({ label, url, icon: Icon }) => (
                 <button key={label} className="quick-tile" onClick={() => navigate(url)}>
                   <Icon className="h-5 w-5 text-primary" />
