@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CHROME_STORE_ENTRY, classify } from "@/lib/browser-routing";
 import { filenameFromDisposition, filenameFromUrl } from "@/lib/download";
 import { clientScript } from "@/lib/proxy-client-script";
-import { isBlooketHost } from "@/lib/proxy.server";
+import { isBlooketHost, isCloudflareChallenge } from "@/lib/proxy.server";
 import { isAllowedTarget, isBlockedHost } from "@/lib/proxy-guard";
 import { userScriptMatches, type UserScript } from "@/components/browser/UserscriptManager";
 import { rewriteCss, rewriteHtml, rewriteJs, rewriteMpd } from "@/lib/proxy-rewrite";
@@ -30,6 +30,17 @@ describe("userscript URL matching", () => {
     expect(userScriptMatches({ ...script, enabled: false }, "https://example.com/tools/page")).toBe(false);
   });
 });
+describe("Cloudflare challenge detection", () => {
+  it("recognizes the explicit Cloudflare challenge response header", () => {
+    expect(isCloudflareChallenge(new Headers({ "cf-mitigated": "challenge" }), "<html>challenge</html>")).toBe(true);
+  });
+
+  it("recognizes common challenge markup and leaves ordinary pages alone", () => {
+    expect(isCloudflareChallenge(new Headers(), "<title>Just a moment...</title><script src='/cdn-cgi/challenge-platform/x'></script>")).toBe(true);
+    expect(isCloudflareChallenge(new Headers(), "<title>Blooket</title><main>Welcome</main>")).toBe(false);
+  });
+});
+
 describe("Blooket host detection", () => {
   it("matches Blooket and its subdomains without matching lookalike domains", () => {
     expect(isBlooketHost("blooket.com")).toBe(true);
