@@ -6,9 +6,6 @@ import { WORKER_SHIM, clientScript } from "./proxy-client-script";
 import { rewriteCss, rewriteHtml, rewriteM3u8, rewriteMpd, rewritePage, rewriteScriptFile, rewriteUrl } from "./proxy-rewrite";
 import { PROXY_PREFIX, decodeOrigin, fromProxyPath } from "./proxy-url";
 
-const UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
-
 // ---- simple per-visitor rate limit (best effort, per server instance) ----
 // Only page loads count; a single page can pull in hundreds of files.
 const hits = new Map<string, { n: number; reset: number }>();
@@ -64,7 +61,7 @@ export function isBlooketHost(host: string): boolean {
 /** Detect Cloudflare's own challenge response so its HTML isn't altered by our page shims. */
 export function isCloudflareChallenge(headers: Headers, html: string): boolean {
   if ((headers.get("cf-mitigated") ?? "").toLowerCase() === "challenge") return true;
-  return /<title>\s*just a moment|cf-chl-|challenge-platform\/|__cf_chl_/i.test(html);
+  return /<title>\s*just a moment|cf-chl-|challenge-platform\/|__cf_chl_|enable javascript and cookies to continue|checking your browser before accessing|attention required!\s*\|\s*cloudflare/i.test(html);
 }
 
 function mapSetCookie(sc: string, prefix: string, secure: boolean): string | null {
@@ -162,9 +159,11 @@ export async function handleProxy(request: Request): Promise<Response> {
   for (const [name, value] of request.headers) {
     if (!DROP_HEADER.test(name)) headers.set(name, value);
   }
-  // Keep the visitor's own browser name: sites like TikTok sign requests with it
-  // and reject ones whose signature doesn't match.
-  headers.set("user-agent", request.headers.get("user-agent") || UA);
+  // Forward the real browser User-Agent when available. Don't invent a stale
+  // Chrome version when it's absent: that can conflict with forwarded Sec-CH-UA
+  // client hints. A server-side proxy still cannot reproduce browser network signals.
+  const visitorUserAgent = request.headers.get("user-agent");
+  if (visitorUserAgent) headers.set("user-agent", visitorUserAgent);
   if (!headers.has("accept")) headers.set("accept", "*/*");
   if (!headers.has("accept-language")) headers.set("accept-language", "en-US,en;q=0.9");
   headers.set("referer", realReferer(request) ?? `${target.origin}/`);
