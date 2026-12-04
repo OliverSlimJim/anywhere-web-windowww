@@ -19,6 +19,7 @@ import {
   Star,
   Bookmark as BookmarkIcon,
   Trash2,
+  Puzzle,
 } from "lucide-react";
 
 import { FORCE_PREFIX, classify, displayAddress, entryUrl } from "@/lib/browser-routing";
@@ -33,6 +34,7 @@ const QUICK_LINKS = [
   { label: "ChatGPT", url: "https://chatgpt.com", icon: MessageCircle },
   { label: "News", url: "https://news.ycombinator.com", icon: Newspaper },
   { label: "GitHub", url: "https://github.com", icon: Code2 },
+  { label: "Chrome Web Store", url: "https://chromewebstore.google.com", icon: Puzzle },
 ];
 
 const FUNNY_MESSAGES = [
