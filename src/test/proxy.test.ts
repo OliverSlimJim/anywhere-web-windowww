@@ -3,9 +3,19 @@ import { describe, expect, it } from "vitest";
 import { classify } from "@/lib/browser-routing";
 import { filenameFromDisposition, filenameFromUrl } from "@/lib/download";
 import { clientScript } from "@/lib/proxy-client-script";
+import { isBlooketHost } from "@/lib/proxy.server";
 import { isAllowedTarget, isBlockedHost } from "@/lib/proxy-guard";
 import { rewriteCss, rewriteHtml, rewriteJs, rewriteMpd } from "@/lib/proxy-rewrite";
 import { fromProxyPath, resolveInput, toProxyUrl, unwrapNestedProxy } from "@/lib/proxy-url";
+
+describe("Blooket host detection", () => {
+  it("matches Blooket and its subdomains without matching lookalike domains", () => {
+    expect(isBlooketHost("blooket.com")).toBe(true);
+    expect(isBlooketHost("play.blooket.com")).toBe(true);
+    expect(isBlooketHost("blooketbot.neocities.org")).toBe(false);
+    expect(isBlooketHost("notblooket.com")).toBe(false);
+  });
+});
 
 describe("proxy addresses", () => {
   it("round-trips a URL without showing the site name in plain text", () => {
