@@ -568,7 +568,7 @@ function BrowserTab({
   const curUrl = view.kind === "home" || view.kind === "chrome-store" ? "" : entryUrl(current);
   let helperHost = "";
   try {
-    helperHost = new URL(curUrl).hostname.toLowerCase().replace(/^www\\./, "");
+    helperHost = new URL(curUrl).hostname.toLowerCase().replace(/^www\./, "");
   } catch {
     /* no site-specific helper on internal or invalid addresses */
   }
