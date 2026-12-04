@@ -9,3 +9,4 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 - Proxied scripts: rewrite every `x.location` member access to `x.__pxLoc` (client script defines it on the page window/document and Object.prototype); why: routers keep their own window reference and otherwise see the proxy path and show 404s.
+- Proxied pages: hosts in DIRECT_HOSTS (client script) are fetched straight from the visitor's browser, not the proxy; why: they block datacenter IPs but allow this site via CORS.

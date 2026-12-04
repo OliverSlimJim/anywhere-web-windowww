@@ -186,19 +186,30 @@ const SOURCE = `(function(){
   // ---- requests made by scripts ----
   // Also applied to blank frames the page creates: some sites borrow a clean
   // fetch from one, which would otherwise skip the proxy.
+  // Services that only accept requests from the visitor's own connection and
+  // allow this site via CORS: call them directly instead of through the proxy.
+  var DIRECT_HOSTS = ['blooket.schoolcheats.net'];
+  function direct(i){
+    try {
+      var s = typeof i === 'string' ? i : (i && i.url) ? i.url : String(i);
+      if (s.indexOf('http://') !== 0 && s.indexOf('https://') !== 0) return false;
+      return DIRECT_HOSTS.indexOf(new URL(s).hostname) >= 0;
+    } catch (e) { return false; }
+  }
   function patchNet(W){
     try {
       if (!W || W.__pxN) return; W.__pxN = 1;
       var of = W.fetch;
       if (of) W.fetch = function(i, o){
         try {
+          if (direct(i)) return of.call(W, i, o);
           if (typeof i === 'string' || (W.URL && i instanceof W.URL)) i = wrap(i);
           else if (i && i.url) i = new W.Request(wrap(i.url), i);
         } catch (e) {}
         return of.call(W, i, o);
       };
       var ox = W.XMLHttpRequest && W.XMLHttpRequest.prototype.open;
-      if (ox) W.XMLHttpRequest.prototype.open = function(){ arguments[1] = wrap(arguments[1]); return ox.apply(this, arguments); };
+      if (ox) W.XMLHttpRequest.prototype.open = function(){ if (!direct(arguments[1])) arguments[1] = wrap(arguments[1]); return ox.apply(this, arguments); };
       var sb = W.navigator.sendBeacon;
       if (sb) W.navigator.sendBeacon = function(u, d){ return sb.call(W.navigator, wrap(u), d); };
     } catch (e) {}
