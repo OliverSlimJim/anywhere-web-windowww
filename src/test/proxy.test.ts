@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CHROME_STORE_ENTRY, classify } from "@/lib/browser-routing";
 import { filenameFromDisposition, filenameFromUrl } from "@/lib/download";
 import { clientScript } from "@/lib/proxy-client-script";
-import { isBlooketHost, isCloudflareChallenge, isUnityWebGLAsset, isUnityWebGLPage } from "@/lib/proxy.server";
+import { isBlooketHost, isCloudflareChallenge, isUnityWebGLAsset, isUnityWebGLPage, mimeTypeForPath } from "@/lib/proxy.server";
 import { isAllowedTarget, isBlockedHost } from "@/lib/proxy-guard";
 import { userScriptMatches, type UserScript } from "@/components/browser/UserscriptManager";
 import { rewriteCss, rewriteHtml, rewriteJs, rewriteMpd } from "@/lib/proxy-rewrite";
@@ -63,6 +63,17 @@ describe("Unity WebGL compatibility", () => {
   it("detects Unity pages so their inline loader code is not rewritten", () => {
     expect(isUnityWebGLPage('<canvas id="unity-canvas"></canvas><script>createUnityInstance(canvas, config)</script>')).toBe(true);
     expect(isUnityWebGLPage("<html><body><h1>Ordinary page</h1></body></html>")).toBe(false);
+  });
+});
+
+describe("game asset MIME fallbacks", () => {
+  it("uses browser-recognized types for common game resources", () => {
+    expect(mimeTypeForPath("/Build/game.wasm")).toBe("application/wasm");
+    expect(mimeTypeForPath("/modules/main.mjs")).toBe("text/javascript; charset=utf-8");
+    expect(mimeTypeForPath("/assets/game.css")).toBe("text/css; charset=utf-8");
+    expect(mimeTypeForPath("/assets/level.json")).toBe("application/json; charset=utf-8");
+    expect(mimeTypeForPath("/assets/font.woff2")).toBe("font/woff2");
+    expect(mimeTypeForPath("/assets/unknown.bin")).toBe(null);
   });
 });
 
