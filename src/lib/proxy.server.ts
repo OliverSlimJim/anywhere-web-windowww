@@ -61,25 +61,30 @@ export function isBlooketHost(host: string): boolean {
 /** Best-effort MIME fallback for game assets whose upstream server omits a useful type. */
 export function mimeTypeForPath(pathname: string): string | null {
   const path = pathname.toLowerCase().split("?")[0] ?? pathname.toLowerCase();
-  if (/\\.m?js$/.test(path)) return "text/javascript; charset=utf-8";
-  if (/\\.css$/.test(path)) return "text/css; charset=utf-8";
-  if (/\\.json$/.test(path)) return "application/json; charset=utf-8";
-  if (/\\.wasm$/.test(path)) return "application/wasm";
-  if (/\\.html?$/.test(path)) return "text/html; charset=utf-8";
-  if (/\\.svg$/.test(path)) return "image/svg+xml";
-  if (/\\.png$/.test(path)) return "image/png";
-  if (/\\.jpe?g$/.test(path)) return "image/jpeg";
-  if (/\\.gif$/.test(path)) return "image/gif";
-  if (/\\.webp$/.test(path)) return "image/webp";
-  if (/\\.avif$/.test(path)) return "image/avif";
-  if (/\\.mp3$/.test(path)) return "audio/mpeg";
-  if (/\\.ogg$/.test(path)) return "audio/ogg";
-  if (/\\.wav$/.test(path)) return "audio/wav";
-  if (/\\.mp4$/.test(path)) return "video/mp4";
-  if (/\\.webm$/.test(path)) return "video/webm";
-  if (/\\.woff2?$/.test(path)) return path.endsWith(".woff2") ? "font/woff2" : "font/woff";
-  if (/\\.ttf$/.test(path)) return "font/ttf";
-  if (/\\.otf$/.test(path)) return "font/otf";
+  // Compression suffixes are transport/build details, not the underlying asset type.
+  const assetPath = path.replace(/\.(?:br|gz)$/i, "");
+  if (/\.(?:m?js|cjs)$/.test(assetPath)) return "text/javascript; charset=utf-8";
+  if (/\.css$/.test(assetPath)) return "text/css; charset=utf-8";
+  if (/\.json$/.test(assetPath)) return "application/json; charset=utf-8";
+  if (/\.wasm$/.test(assetPath)) return "application/wasm";
+  if (/\.swf$/.test(assetPath)) return "application/x-shockwave-flash";
+  if (/\.html?$/.test(assetPath)) return "text/html; charset=utf-8";
+  if (/\.svg$/.test(assetPath)) return "image/svg+xml";
+  if (/\.png$/.test(assetPath)) return "image/png";
+  if (/\.jpe?g$/.test(assetPath)) return "image/jpeg";
+  if (/\.gif$/.test(assetPath)) return "image/gif";
+  if (/\.webp$/.test(assetPath)) return "image/webp";
+  if (/\.avif$/.test(assetPath)) return "image/avif";
+  if (/\.mp3$/.test(assetPath)) return "audio/mpeg";
+  if (/\.ogg$/.test(assetPath)) return "audio/ogg";
+  if (/\.wav$/.test(assetPath)) return "audio/wav";
+  if (/\.m4a$/.test(assetPath)) return "audio/mp4";
+  if (/\.mp4$/.test(assetPath)) return "video/mp4";
+  if (/\.webm$/.test(assetPath)) return "video/webm";
+  if (/\.woff2?$/.test(assetPath)) return assetPath.endsWith(".woff2") ? "font/woff2" : "font/woff";
+  if (/\.ttf$/.test(assetPath)) return "font/ttf";
+  if (/\.otf$/.test(assetPath)) return "font/otf";
+  if (/\.bin$/.test(assetPath) || /\.data$/.test(assetPath)) return "application/octet-stream";
   return null;
 }
 
@@ -87,13 +92,33 @@ export function mimeTypeForPath(pathname: string): string | null {
 export function isUnityWebGLAsset(target: URL): boolean {
   const path = target.pathname.toLowerCase();
   const inBuildDirectory = /(?:^|\/)build\//.test(path) || /(?:^|\/)unityweb\//.test(path);
-  if (/(?:^|\/)[^/]+\.(?:loader|framework)\.js(?:\.br)?$/.test(path)) return true;
-  return inBuildDirectory && /\.(?:wasm|data|symbols\.json|worker\.js)(?:\.br)?$/.test(path);
+  if (/(?:^|\/)[^/]+\.(?:loader|framework)\.js(?:\.br|\.gz)?$/.test(path)) return true;
+  return inBuildDirectory && /\.(?:wasm|data|symbols\.json|worker\.js)(?:\.br|\.gz)?$/.test(path);
+}
+
+/** Detect Ruffle runtime assets; rewriting its loader can break WASM/Flash startup. */
+export function isRuffleRuntimeAsset(target: URL): boolean {
+  const path = target.pathname.toLowerCase();
+  return /(?:^|\/)ruffle(?:[-_.][^/]*)?\.js$/.test(path) ||
+    /(?:^|\/)ruffle(?:[-_.][^/]*)?\.wasm(?:\.br|\.gz)?$/.test(path) ||
+    /(?:^|\/)ruffle(?:[-_.][^/]*)?\.worker\.js$/.test(path) ||
+    /\.swf(?:\.br|\.gz)?$/.test(path);
+}
+
+/** Keep game runtime binaries and sensitive loaders byte-for-byte intact. */
+export function isGameRuntimeAsset(target: URL): boolean {
+  return isUnityWebGLAsset(target) || isRuffleRuntimeAsset(target) ||
+    /\.wasm(?:\.br|\.gz)?$/i.test(target.pathname);
 }
 
 /** Unity pages need URL rewriting, but their inline loader code must stay intact. */
 export function isUnityWebGLPage(html: string): boolean {
   return /createUnityInstance|UnityLoader|unity-canvas|Unity WebGL Player|data-unity-webgl|\.(?:loader|framework)\.js/i.test(html);
+}
+
+/** Detect Ruffle embed markup so its runtime can be preserved during HTML rewriting. */
+export function isRufflePage(html: string): boolean {
+  return /ruffle(?:\.js|\.wasm|-player)|<ruffle-player|RufflePlayer/i.test(html);
 }
 
 /** Detect Cloudflare's own challenge response so its HTML isn't altered by our page shims. */
@@ -260,14 +285,15 @@ export async function handleProxy(request: Request): Promise<Response> {
   const noBody = method === "HEAD" || upstream.status === 204 || upstream.status === 304;
   if (noBody) return new Response(null, { status: upstream.status, headers: out });
 
-  // Unity WebGL build assets are binary/runtime files. Preserve their bytes and
-  // avoid the generic script shim, which can corrupt framework/worker bundles.
-  if (isUnityWebGLAsset(target)) {
+  // Game runtime assets must not pass through generic script rewriting. Preserve
+  // Unity/Ruffle loaders and binary resources so their runtime code stays intact.
+  if (isGameRuntimeAsset(target)) {
     const path = target.pathname.toLowerCase();
-    if (/\.wasm(?:\.br)?$/.test(path)) out.set("content-type", "application/wasm");
-    else if (/\.(?:loader|framework|worker)\.js(?:\.br)?$/.test(path) && !/javascript|ecmascript/.test(type)) {
+    if (/\.wasm(?:\.br|\.gz)?$/.test(path)) out.set("content-type", "application/wasm");
+    else if (/\.swf(?:\.br|\.gz)?$/.test(path)) out.set("content-type", "application/x-shockwave-flash");
+    else if (/\.(?:loader|framework|worker)\.js(?:\.br|\.gz)?$/.test(path) && !/javascript|ecmascript/.test(type)) {
       out.set("content-type", "text/javascript; charset=utf-8");
-    } else if (/\.symbols\.json(?:\.br)?$/.test(path) && !type.includes("json")) {
+    } else if (/\.symbols\.json(?:\.br|\.gz)?$/.test(path) && !type.includes("json")) {
       out.set("content-type", "application/json; charset=utf-8");
     } else if (!upstream.headers.get("content-type")) {
       out.set("content-type", "application/octet-stream");
@@ -294,13 +320,14 @@ export async function handleProxy(request: Request): Promise<Response> {
     const tubi = isTubiHost(target.hostname);
     const blooket = isBlooketHost(target.hostname);
     const unityWebGL = isUnityWebGLPage(text);
+    const rufflePage = isRufflePage(text);
     const html = target.hostname === "search.brave.com"
       // Brave's app conflicts with the injected global navigation/network shim.
       // Keep static URL/asset rewriting, but don't patch its runtime while testing stability.
       ? rewriteHtml(text, target.href, "")
       // Unity loaders are sensitive to inline-script rewriting. Rewrite asset URLs
       // and inject network routing, but leave the page's runtime source untouched.
-      : unityWebGL
+      : (unityWebGL || rufflePage)
         ? rewriteHtml(text, target.href, clientScript(prefix))
         // These apps are sensitive to source rewriting; keep their code intact.
         : cinejoy || tubi || blooket
