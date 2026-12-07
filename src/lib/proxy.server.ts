@@ -58,6 +58,31 @@ export function isBlooketHost(host: string): boolean {
   return host === "blooket.com" || host.endsWith(".blooket.com");
 }
 
+/** Best-effort MIME fallback for game assets whose upstream server omits a useful type. */
+export function mimeTypeForPath(pathname: string): string | null {
+  const path = pathname.toLowerCase().split("?")[0] ?? pathname.toLowerCase();
+  if (/\\.m?js$/.test(path)) return "text/javascript; charset=utf-8";
+  if (/\\.css$/.test(path)) return "text/css; charset=utf-8";
+  if (/\\.json$/.test(path)) return "application/json; charset=utf-8";
+  if (/\\.wasm$/.test(path)) return "application/wasm";
+  if (/\\.html?$/.test(path)) return "text/html; charset=utf-8";
+  if (/\\.svg$/.test(path)) return "image/svg+xml";
+  if (/\\.png$/.test(path)) return "image/png";
+  if (/\\.jpe?g$/.test(path)) return "image/jpeg";
+  if (/\\.gif$/.test(path)) return "image/gif";
+  if (/\\.webp$/.test(path)) return "image/webp";
+  if (/\\.avif$/.test(path)) return "image/avif";
+  if (/\\.mp3$/.test(path)) return "audio/mpeg";
+  if (/\\.ogg$/.test(path)) return "audio/ogg";
+  if (/\\.wav$/.test(path)) return "audio/wav";
+  if (/\\.mp4$/.test(path)) return "video/mp4";
+  if (/\\.webm$/.test(path)) return "video/webm";
+  if (/\\.woff2?$/.test(path)) return path.endsWith(".woff2") ? "font/woff2" : "font/woff";
+  if (/\\.ttf$/.test(path)) return "font/ttf";
+  if (/\\.otf$/.test(path)) return "font/otf";
+  return null;
+}
+
 /** Detect Unity WebGL runtime files that must not have JavaScript rewritten. */
 export function isUnityWebGLAsset(target: URL): boolean {
   const path = target.pathname.toLowerCase();
@@ -226,7 +251,12 @@ export async function handleProxy(request: Request): Promise<Response> {
     return new Response(null, { status: upstream.status, headers: out });
   }
 
-  const type = (upstream.headers.get("content-type") ?? "").toLowerCase();
+  const upstreamType = (upstream.headers.get("content-type") ?? "").toLowerCase();
+  const fallbackType = mimeTypeForPath(target.pathname);
+  const type = (!upstreamType || upstreamType === "application/octet-stream" || upstreamType === "binary/octet-stream")
+    ? (fallbackType ?? upstreamType)
+    : upstreamType;
+  if (type && type !== upstreamType) out.set("content-type", type);
   const noBody = method === "HEAD" || upstream.status === 204 || upstream.status === 304;
   if (noBody) return new Response(null, { status: upstream.status, headers: out });
 
@@ -293,6 +323,12 @@ export async function handleProxy(request: Request): Promise<Response> {
     });
   }
   if (dest === "script" && /javascript|ecmascript/.test(type)) {
+    // Module scripts are fetched in CORS mode and use strict MIME checks. Keep
+    // their source bytes unchanged so import/export syntax and relative imports
+    // are not corrupted by classic-script rewriting.
+    if (request.headers.get("sec-fetch-mode") === "cors") {
+      return new Response(upstream.body, { status: upstream.status, headers: out });
+    }
     // Don't transform scripts used by Brave Search: its app bundles can depend
     // on exact browser semantics and may crash if location references change.
     const ref = realReferer(request);
