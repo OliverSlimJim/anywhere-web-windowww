@@ -533,7 +533,7 @@ function BrowserTab({
     }
     const pageText = String(t + " " + bodyText).toLowerCase();
     const markup = doc?.documentElement?.innerHTML ?? "";
-    const isUnity = /createUnityInstance|UnityLoader|unity-canvas|Unity WebGL Player|data-unity-webgl|\\.(?:loader|framework)\\.js/i.test(markup);
+    const isUnity = /createUnityInstance|UnityLoader|unity-canvas|Unity WebGL Player|data-unity-webgl|\.(?:loader|framework)\.js/i.test(markup);
     setGameHint(isUnity ? "unity" : doc?.querySelector("canvas") ? "canvas" : "none");
     const isChallenge = /just a moment|verify (that )?you are human|security verification|checking your browser|performing security verification|captcha|cf-ray|cloudflare ray id/.test(pageText);
     if (isChallenge) {
