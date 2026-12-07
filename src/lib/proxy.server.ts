@@ -84,7 +84,7 @@ export function mimeTypeForPath(pathname: string): string | null {
   if (/\.woff2?$/.test(assetPath)) return assetPath.endsWith(".woff2") ? "font/woff2" : "font/woff";
   if (/\.ttf$/.test(assetPath)) return "font/ttf";
   if (/\.otf$/.test(assetPath)) return "font/otf";
-  if (/\.bin$/.test(assetPath) || /\.data$/.test(assetPath)) return "application/octet-stream";
+  if (/\.data$/.test(assetPath)) return "application/octet-stream";
   return null;
 }
 
