@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CHROME_STORE_ENTRY, classify } from "@/lib/browser-routing";
 import { filenameFromDisposition, filenameFromUrl } from "@/lib/download";
 import { clientScript } from "@/lib/proxy-client-script";
-import { isBlooketHost, isCloudflareChallenge, isUnityWebGLAsset, isUnityWebGLPage, mimeTypeForPath } from "@/lib/proxy.server";
+import { isBlooketHost, isCloudflareChallenge, isGameRuntimeAsset, isRufflePage, isRuffleRuntimeAsset, isUnityWebGLAsset, isUnityWebGLPage, mimeTypeForPath } from "@/lib/proxy.server";
 import { isAllowedTarget, isBlockedHost } from "@/lib/proxy-guard";
 import { userScriptMatches, type UserScript } from "@/components/browser/UserscriptManager";
 import { rewriteCss, rewriteHtml, rewriteJs, rewriteMpd } from "@/lib/proxy-rewrite";
@@ -66,9 +66,30 @@ describe("Unity WebGL compatibility", () => {
   });
 });
 
+describe("Ruffle and game runtime compatibility", () => {
+  it("preserves Ruffle JavaScript, WebAssembly, and SWF runtime files", () => {
+    expect(isRuffleRuntimeAsset(new URL("https://cdn.example/ruffle/ruffle.js"))).toBe(true);
+    expect(isRuffleRuntimeAsset(new URL("https://cdn.example/ruffle/ruffle-core.wasm"))).toBe(true);
+    expect(isRuffleRuntimeAsset(new URL("https://cdn.example/games/level.swf"))).toBe(true);
+    expect(isGameRuntimeAsset(new URL("https://cdn.example/engine/game.wasm"))).toBe(true);
+  });
+
+  it("does not classify unrelated scripts as Ruffle runtime assets", () => {
+    expect(isRuffleRuntimeAsset(new URL("https://cdn.example/assets/site.js"))).toBe(false);
+  });
+
+  it("detects Ruffle embed markup", () => {
+    expect(isRufflePage('<script src="/ruffle/ruffle.js"></script>')).toBe(true);
+    expect(isRufflePage("<html><body>Ordinary page</body></html>")).toBe(false);
+  });
+});
+
 describe("game asset MIME fallbacks", () => {
   it("uses browser-recognized types for common game resources", () => {
     expect(mimeTypeForPath("/Build/game.wasm")).toBe("application/wasm");
+    expect(mimeTypeForPath("/Build/game.wasm.br")).toBe("application/wasm");
+    expect(mimeTypeForPath("/game.swf")).toBe("application/x-shockwave-flash");
+    expect(mimeTypeForPath("/audio/music.m4a")).toBe("audio/mp4");
     expect(mimeTypeForPath("/modules/main.mjs")).toBe("text/javascript; charset=utf-8");
     expect(mimeTypeForPath("/assets/game.css")).toBe("text/css; charset=utf-8");
     expect(mimeTypeForPath("/assets/level.json")).toBe("application/json; charset=utf-8");
