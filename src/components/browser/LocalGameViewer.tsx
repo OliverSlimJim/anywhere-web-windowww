@@ -113,7 +113,7 @@ export function LocalGameViewer({ onClose }: LocalGameViewerProps) {
       }
       const urls = new Map<string, string>();
       for (const [path, bytes] of entries) {
-        const blob = new Blob([bytes], { type: mimeFor(path) });
+        const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: mimeFor(path) });
         const url = URL.createObjectURL(blob);
         objectUrls.current.push(url);
         urls.set(path.replace(/^\.\//, ""), url);
