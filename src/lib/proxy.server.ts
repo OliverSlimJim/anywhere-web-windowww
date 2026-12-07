@@ -58,6 +58,19 @@ export function isBlooketHost(host: string): boolean {
   return host === "blooket.com" || host.endsWith(".blooket.com");
 }
 
+/** Detect Unity WebGL runtime files that must not have JavaScript rewritten. */
+export function isUnityWebGLAsset(target: URL): boolean {
+  const path = target.pathname.toLowerCase();
+  const inBuildDirectory = /(?:^|\/)build\//.test(path) || /(?:^|\/)unityweb\//.test(path);
+  if (/(?:^|\/)[^/]+\.(?:loader|framework)\.js(?:\.br)?$/.test(path)) return true;
+  return inBuildDirectory && /\.(?:wasm|data|symbols\.json|worker\.js)(?:\.br)?$/.test(path);
+}
+
+/** Unity pages need URL rewriting, but their inline loader code must stay intact. */
+export function isUnityWebGLPage(html: string): boolean {
+  return /createUnityInstance|UnityLoader|unity-canvas|Unity WebGL Player|data-unity-webgl|\.(?:loader|framework)\.js/i.test(html);
+}
+
 /** Detect Cloudflare's own challenge response so its HTML isn't altered by our page shims. */
 export function isCloudflareChallenge(headers: Headers, html: string): boolean {
   if ((headers.get("cf-mitigated") ?? "").toLowerCase() === "challenge") return true;
@@ -217,6 +230,21 @@ export async function handleProxy(request: Request): Promise<Response> {
   const noBody = method === "HEAD" || upstream.status === 204 || upstream.status === 304;
   if (noBody) return new Response(null, { status: upstream.status, headers: out });
 
+  // Unity WebGL build assets are binary/runtime files. Preserve their bytes and
+  // avoid the generic script shim, which can corrupt framework/worker bundles.
+  if (isUnityWebGLAsset(target)) {
+    const path = target.pathname.toLowerCase();
+    if (/\.wasm(?:\.br)?$/.test(path)) out.set("content-type", "application/wasm");
+    else if (/\.(?:loader|framework|worker)\.js(?:\.br)?$/.test(path) && !/javascript|ecmascript/.test(type)) {
+      out.set("content-type", "text/javascript; charset=utf-8");
+    } else if (/\.symbols\.json(?:\.br)?$/.test(path) && !type.includes("json")) {
+      out.set("content-type", "application/json; charset=utf-8");
+    } else if (!upstream.headers.get("content-type")) {
+      out.set("content-type", "application/octet-stream");
+    }
+    return new Response(upstream.body, { status: upstream.status, headers: out });
+  }
+
   if (type.includes("text/html") || type.includes("application/xhtml")) {
     const text = await upstream.text();
 
@@ -235,14 +263,19 @@ export async function handleProxy(request: Request): Promise<Response> {
     const cinejoy = target.hostname === "cinejoy.pk" || target.hostname.endsWith(".cinejoy.pk");
     const tubi = isTubiHost(target.hostname);
     const blooket = isBlooketHost(target.hostname);
+    const unityWebGL = isUnityWebGLPage(text);
     const html = target.hostname === "search.brave.com"
       // Brave's app conflicts with the injected global navigation/network shim.
       // Keep static URL/asset rewriting, but don't patch its runtime while testing stability.
       ? rewriteHtml(text, target.href, "")
-      // These apps are sensitive to source rewriting; keep their code intact.
-      : cinejoy || tubi || blooket
+      // Unity loaders are sensitive to inline-script rewriting. Rewrite asset URLs
+      // and inject network routing, but leave the page's runtime source untouched.
+      : unityWebGL
         ? rewriteHtml(text, target.href, clientScript(prefix))
-        : rewritePage(text, target.href, clientScript(prefix));
+        // These apps are sensitive to source rewriting; keep their code intact.
+        : cinejoy || tubi || blooket
+          ? rewriteHtml(text, target.href, clientScript(prefix))
+          : rewritePage(text, target.href, clientScript(prefix));
     return new Response(html, { status: upstream.status, headers: out });
   }
   if (type.includes("text/css")) {
@@ -298,9 +331,9 @@ export async function handleProxy(request: Request): Promise<Response> {
     });
   }
 
-  // Everything else (images, video, audio, scripts, fonts, json) streams straight through.
-  const len = upstream.headers.get("content-length");
-  if (len && !upstream.headers.get("content-encoding")) out.set("content-length", len);
+  // Everything else (images, video, audio, scripts, fonts, JSON, WASM data) streams
+  // straight through. Do not copy Content-Length: fetch may transparently decompress
+  // an upstream response, making its original length incorrect for the returned body.
   return new Response(upstream.body, { status: upstream.status, headers: out });
 }
 
