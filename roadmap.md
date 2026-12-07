@@ -17,4 +17,6 @@
 - [x] blooketbot.neocities.org gets past "Getting Token" to "Status: Ready"
 - [x] Cloudflare browser headers are preserved; cloudflare.com and developers.cloudflare.com load
 - [x] Restore the current preview build and media panels
-- [ ] blooketbot game joining depends on schoolcheats.net, whose token API currently returns a Cloudflare 403
+- [x] Chrome Web Store packages: compatible popup widgets and content scripts run; Chrome-only APIs remain unsupported
+- [x] blooketbot helper failures show a visible message instead of only a stuck "Fetching token" status
+- [ ] blooketbot game joining still depends on schoolcheats.net; its token API returned HTTP 403 in the latest test

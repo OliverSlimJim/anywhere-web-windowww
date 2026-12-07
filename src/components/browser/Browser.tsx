@@ -27,9 +27,11 @@ import {
 
 import { CHROME_STORE_ENTRY, FORCE_PREFIX, classify, displayAddress, entryUrl } from "@/lib/browser-routing";
 import { saveDownload } from "@/lib/download";
+import { deleteExtension, listExtensions, runExtensionsInFrame, saveExtension, type BrowserExtension } from "@/lib/extensions";
 import { ENGINES, HOME_ENTRY, resolveInput, toProxyUrl, unwrapNestedProxy, type Engine } from "@/lib/proxy-url";
+import { ExtensionWidget } from "./ExtensionsPanel";
 import { SoundCloudPanel, YouTubePanel } from "./MediaPanels";
-import { readUserScripts, runUserScriptsInFrame, USERSCRIPTS_KEY, UserscriptManager, type UserScript } from "./UserscriptManager";
+import { readUserScripts, runUserScriptsInFrame, USERSCRIPTS_KEY, UserscriptManager, type ManagerTab, type UserScript } from "./UserscriptManager";
 
 const QUICK_LINKS = [
   { label: "YouTube", url: "https://www.youtube.com", icon: Play },
@@ -179,7 +181,20 @@ export function Browser() {
   const [ready, setReady] = useState(false);
   const [manage, setManage] = useState(false);
   const [showIntro, setShowIntro] = useState(false);
+  const [extensions, setExtensions] = useState<BrowserExtension[]>([]);
   const nextId = useRef(2);
+
+  useEffect(() => {
+    void listExtensions().then(setExtensions).catch((error) => console.error("Could not load extensions", error));
+  }, []);
+
+  const changeExtensions = (next: BrowserExtension[]) => {
+    setExtensions(next);
+    for (const extension of next) void saveExtension(extension).catch((error) => console.error("Could not save extension", error));
+    for (const extension of extensions) {
+      if (!next.some((item) => item.id === extension.id)) void deleteExtension(extension.id).catch((error) => console.error("Could not delete extension", error));
+    }
+  };
 
   useEffect(() => {
     try {
@@ -269,6 +284,8 @@ export function Browser() {
             initial={t.entry}
             hidden={t.id !== active}
             bookmarks={bookmarks}
+            extensions={extensions}
+            onExtensionsChange={changeExtensions}
             onBookmarks={saveBm}
             onManage={() => setManage(true)}
             onInfo={(title, entry) => {
@@ -317,6 +334,8 @@ function BrowserTab({
   initial,
   hidden,
   bookmarks,
+  extensions,
+  onExtensionsChange,
   onBookmarks,
   onManage,
   onInfo,
@@ -324,6 +343,8 @@ function BrowserTab({
   initial: string;
   hidden: boolean;
   bookmarks: Bookmark[];
+  extensions: BrowserExtension[];
+  onExtensionsChange: (extensions: BrowserExtension[]) => void;
   onBookmarks: (b: Bookmark[]) => void;
   onManage: () => void;
   onInfo: (title: string, entry: string) => void;
@@ -344,6 +365,8 @@ function BrowserTab({
   const [userScripts, setUserScripts] = useState<UserScript[]>([]);
   const [scriptsReady, setScriptsReady] = useState(false);
   const [showUserscripts, setShowUserscripts] = useState(false);
+  const [managerTab, setManagerTab] = useState<ManagerTab>("extensions");
+  const [widget, setWidget] = useState<BrowserExtension | null>(null);
   const [showTools, setShowTools] = useState(false);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [siteIssue, setSiteIssue] = useState("");
@@ -430,8 +453,13 @@ function BrowserTab({
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin) return;
-      const d = e.data as { __px?: number; sw?: number; url?: string; title?: string; download?: string; name?: string } | null;
+      const d = e.data as { __px?: number; sw?: number; url?: string; title?: string; download?: string; name?: string; siteError?: string } | null;
       if (!d?.__px || e.source !== frameRef.current?.contentWindow) return;
+      if (typeof d.siteError === "string") {
+        setSiteIssue(d.siteError);
+        setLoading(false);
+        return;
+      }
       if (typeof d.download === "string") {
         setDownloading(true);
         setDownloadError("");
@@ -521,7 +549,9 @@ function BrowserTab({
     // Do not run user scripts on security challenge pages; they may interfere
     // with the site's own verification flow.
     if (!isChallenge) {
-      runUserScriptsInFrame(frameRef.current, userScripts, entryUrl(stackRef.current[idxRef.current] ?? ""));
+      const loadedUrl = entryUrl(stackRef.current[idxRef.current] ?? "");
+      runUserScriptsInFrame(frameRef.current, userScripts, loadedUrl);
+      runExtensionsInFrame(frameRef.current, extensions, loadedUrl);
     }
   };
 
@@ -656,7 +686,11 @@ function BrowserTab({
                 <ShieldCheck className="h-4 w-4" />
                 Site helper & diagnostics
               </button>
-              <button className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-secondary" onClick={() => { setShowTools(false); setShowUserscripts(true); }}>
+              <button className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-secondary" onClick={() => { setShowTools(false); setManagerTab("extensions"); setShowUserscripts(true); }}>
+                <Puzzle className="h-4 w-4" />
+                Extensions & widgets ({extensions.length})
+              </button>
+              <button className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-secondary" onClick={() => { setShowTools(false); setManagerTab("scripts"); setShowUserscripts(true); }}>
                 <Code2 className="h-4 w-4" />
                 User Scripts ({userScripts.filter((script) => script.enabled).length})
               </button>
@@ -743,7 +777,7 @@ function BrowserTab({
               <Puzzle className="mx-auto mb-3 h-10 w-10 text-primary" />
               <h1 className="font-display text-3xl font-bold text-foreground">Chrome Web Store</h1>
               <p className="mt-2 max-w-lg text-sm text-muted-foreground">
-                Search extension listings and open them in this browser preview. Installing an extension still has to happen through Chrome itself.
+                Install compatible extensions, open popup widgets, and run page scripts. Chrome-only features aren't available inside a website.
               </p>
             </div>
             <form
@@ -764,10 +798,16 @@ function BrowserTab({
               />
               <button type="submit" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">Search</button>
             </form>
-            <button className="quick-tile" onClick={() => navigate("https://chromewebstore.google.com")}>
-              <Puzzle className="h-5 w-5 text-primary" />
-              Browse store home
-            </button>
+            <div className="grid w-full max-w-xl grid-cols-1 gap-3 sm:grid-cols-2">
+              <button className="quick-tile" onClick={() => navigate("https://chromewebstore.google.com")}>
+                <Puzzle className="h-5 w-5 text-primary" />
+                Browse store home
+              </button>
+              <button className="quick-tile" onClick={() => { setManagerTab("extensions"); setShowUserscripts(true); }}>
+                <Plus className="h-5 w-5 text-primary" />
+                Install & manage extensions
+              </button>
+            </div>
           </div>
         )}
 
@@ -835,6 +875,8 @@ function BrowserTab({
           </div>
         )}
 
+        {widget && <ExtensionWidget extension={widget} onClose={() => setWidget(null)} />}
+
         {view.kind === "page" && frameSrc && (
           <iframe
             key={frameKey}
@@ -884,6 +926,10 @@ function BrowserTab({
         <UserscriptManager
           scripts={userScripts}
           onChange={setUserScripts}
+          extensions={extensions}
+          onExtensionsChange={onExtensionsChange}
+          initialTab={managerTab}
+          onOpenWidget={(extension) => { setWidget(extension); setShowUserscripts(false); }}
           onClose={() => setShowUserscripts(false)}
         />
       )}

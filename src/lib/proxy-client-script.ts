@@ -196,20 +196,40 @@ const SOURCE = `(function(){
       return DIRECT_HOSTS.indexOf(new URL(s).hostname) >= 0;
     } catch (e) { return false; }
   }
+  var lastDirectError = 0;
+  function directError(input, detail){
+    // The third-party Blooket helper leaves its own status on "Fetching token"
+    // when a request rejects. Surface the service failure in the outer browser.
+    var now = Date.now(); if (now - lastDirectError < 5000) return; lastDirectError = now;
+    try { top.postMessage({ __px: 1, siteError: "Blooket's helper service could not complete the request (" + detail + "). The page may stay on ‘Fetching token’ until that service responds." }, location.origin); } catch (e) {}
+  }
+  function directAddress(input){
+    try { return typeof input === 'string' ? input : input && input.url ? input.url : String(input); } catch (e) { return ''; }
+  }
   function patchNet(W){
     try {
       if (!W || W.__pxN) return; W.__pxN = 1;
       var of = W.fetch;
       if (of) W.fetch = function(i, o){
         try {
-          if (direct(i)) return of.call(W, i, o);
+          if (direct(i)) return of.call(W, i, o).then(function(response){
+            if (!response.ok) directError(i, 'HTTP ' + response.status);
+            return response;
+          }, function(error){ directError(i, 'connection failed'); throw error; });
           if (typeof i === 'string' || (W.URL && i instanceof W.URL)) i = wrap(i);
           else if (i && i.url) i = new W.Request(wrap(i.url), i);
         } catch (e) {}
         return of.call(W, i, o);
       };
       var ox = W.XMLHttpRequest && W.XMLHttpRequest.prototype.open;
-      if (ox) W.XMLHttpRequest.prototype.open = function(){ if (!direct(arguments[1])) arguments[1] = wrap(arguments[1]); return ox.apply(this, arguments); };
+      if (ox) W.XMLHttpRequest.prototype.open = function(){
+        if (direct(arguments[1])) {
+          var request = this, address = directAddress(arguments[1]);
+          this.addEventListener('load', function(){ if (request.status >= 400) directError(address, 'HTTP ' + request.status); });
+          this.addEventListener('error', function(){ directError(address, 'connection failed'); });
+        } else arguments[1] = wrap(arguments[1]);
+        return ox.apply(this, arguments);
+      };
       var sb = W.navigator.sendBeacon;
       if (sb) W.navigator.sendBeacon = function(u, d){ return sb.call(W.navigator, wrap(u), d); };
     } catch (e) {}
