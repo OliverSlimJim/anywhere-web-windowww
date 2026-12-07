@@ -524,8 +524,9 @@ function BrowserTab({
     pending.current = false;
     let t = "";
     let bodyText = "";
+    let doc: Document | null = null;
     try {
-      const doc = frameRef.current?.contentDocument;
+      doc = frameRef.current?.contentDocument ?? null;
       t = doc?.title ?? "";
       bodyText = doc?.body?.innerText ?? "";
     } catch {
