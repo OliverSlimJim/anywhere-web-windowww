@@ -5,17 +5,19 @@ import { FileArchive, FileCode2, FolderOpen, X } from "lucide-react";
 type LocalGameViewerProps = { onClose: () => void };
 
 const MIME: Record<string, string> = {
-  html: "text/html", htm: "text/html", js: "text/javascript", mjs: "text/javascript",
-  css: "text/css", json: "application/json", wasm: "application/wasm",
-  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif",
-  webp: "image/webp", svg: "image/svg+xml", ico: "image/x-icon",
-  mp3: "audio/mpeg", ogg: "audio/ogg", wav: "audio/wav", mp4: "video/mp4",
-  webm: "video/webm", woff: "font/woff", woff2: "font/woff2", ttf: "font/ttf",
-  otf: "font/otf", data: "application/octet-stream", txt: "text/plain",
+  html: "text/html", htm: "text/html", js: "text/javascript", mjs: "text/javascript", cjs: "text/javascript",
+  css: "text/css", json: "application/json", wasm: "application/wasm", swf: "application/x-shockwave-flash",
+  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", bmp: "image/bmp",
+  webp: "image/webp", avif: "image/avif", svg: "image/svg+xml", ico: "image/x-icon",
+  mp3: "audio/mpeg", ogg: "audio/ogg", wav: "audio/wav", m4a: "audio/mp4",
+  mp4: "video/mp4", m4v: "video/mp4", ogv: "video/ogg", webm: "video/webm",
+  woff: "font/woff", woff2: "font/woff2", ttf: "font/ttf", otf: "font/otf",
+  data: "application/octet-stream", bin: "application/octet-stream", txt: "text/plain",
 };
 
 function mimeFor(path: string) {
-  const ext = path.split(".").pop()?.toLowerCase() ?? "";
+  const normalized = path.toLowerCase().replace(/\.(?:br|gz)$/i, "");
+  const ext = normalized.split(".").pop() ?? "";
   return MIME[ext] ?? "application/octet-stream";
 }
 
@@ -130,7 +132,7 @@ export function LocalGameViewer({ onClose }: LocalGameViewerProps) {
       let html = new TextDecoder().decode(entry[1]);
       html = rewriteHtmlAssets(html, entry[0], urls);
       setSrcDoc(html);
-      setNotes("ZIP assets were mapped to local object URLs. Some games that rely on relative JavaScript module imports, service workers, server APIs, or cross-origin isolation may still need to be hosted on a local or public web server.");
+      setNotes("ZIP assets were mapped to local object URLs. Unity/Ruffle packages may still fail if they require relative module imports, threaded WebAssembly, service workers, server APIs, or cross-origin isolation. For best compatibility, keep the complete game folder together; a local web server may be required.");
     } catch {
       setError("The file could not be opened. The ZIP may be invalid, encrypted, or too large for this browser.");
     }
