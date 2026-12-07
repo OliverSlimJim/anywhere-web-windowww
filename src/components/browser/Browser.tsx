@@ -23,6 +23,7 @@ import {
   Settings,
   ExternalLink,
   ShieldCheck,
+  FolderOpen,
 } from "lucide-react";
 
 import { CHROME_STORE_ENTRY, FORCE_PREFIX, classify, displayAddress, entryUrl } from "@/lib/browser-routing";
@@ -31,6 +32,7 @@ import { deleteExtension, listExtensions, runExtensionsInFrame, saveExtension, t
 import { ENGINES, HOME_ENTRY, resolveInput, toProxyUrl, unwrapNestedProxy, type Engine } from "@/lib/proxy-url";
 import { ExtensionWidget } from "./ExtensionsPanel";
 import { SoundCloudPanel, YouTubePanel } from "./MediaPanels";
+import { LocalGameViewer } from "./LocalGameViewer";
 import { readUserScripts, runUserScriptsInFrame, USERSCRIPTS_KEY, UserscriptManager, type ManagerTab, type UserScript } from "./UserscriptManager";
 
 const QUICK_LINKS = [
@@ -371,6 +373,7 @@ function BrowserTab({
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [siteIssue, setSiteIssue] = useState("");
   const [gameHint, setGameHint] = useState<"unity" | "canvas" | "none">("none");
+  const [showLocalGame, setShowLocalGame] = useState(false);
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const pending = useRef(false);
@@ -675,6 +678,9 @@ function BrowserTab({
         <button className="chrome-btn" onClick={toggleMark} disabled={!curUrl} aria-label={marked ? "Remove bookmark" : "Add bookmark"}>
           <Star className={`h-4 w-4 ${marked ? "fill-primary text-primary" : ""}`} />
         </button>
+        <button className="chrome-btn" onClick={() => setShowLocalGame(true)} aria-label="Open local game files" title="Open a local HTML or ZIP game package">
+          <FolderOpen className="h-4 w-4" />
+        </button>
         <button className="chrome-btn" onClick={openNormally} disabled={!curUrl} aria-label="Open normally in this tab" title="Open directly in this tab (no proxy or embed)">
           <ExternalLink className="h-4 w-4" />
         </button>
@@ -934,6 +940,7 @@ function BrowserTab({
           />
         )}
       </div>
+      {showLocalGame && <LocalGameViewer onClose={() => setShowLocalGame(false)} />}
       {showUserscripts && (
         <UserscriptManager
           scripts={userScripts}
