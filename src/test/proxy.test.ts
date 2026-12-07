@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CHROME_STORE_ENTRY, classify } from "@/lib/browser-routing";
 import { filenameFromDisposition, filenameFromUrl } from "@/lib/download";
 import { clientScript } from "@/lib/proxy-client-script";
-import { isBlooketHost, isCloudflareChallenge } from "@/lib/proxy.server";
+import { isBlooketHost, isCloudflareChallenge, isUnityWebGLAsset, isUnityWebGLPage } from "@/lib/proxy.server";
 import { isAllowedTarget, isBlockedHost } from "@/lib/proxy-guard";
 import { userScriptMatches, type UserScript } from "@/components/browser/UserscriptManager";
 import { rewriteCss, rewriteHtml, rewriteJs, rewriteMpd } from "@/lib/proxy-rewrite";
@@ -40,6 +40,29 @@ describe("Cloudflare challenge detection", () => {
     expect(isCloudflareChallenge(new Headers(), "<p>Enable JavaScript and cookies to continue</p>")).toBe(true);
     expect(isCloudflareChallenge(new Headers(), "<title>Attention Required! | Cloudflare</title>")).toBe(true);
     expect(isCloudflareChallenge(new Headers(), "<title>Blooket</title><main>Welcome</main>")).toBe(false);
+  });
+});
+
+describe("Unity WebGL compatibility", () => {
+  it("recognizes Unity loader and framework bundles", () => {
+    expect(isUnityWebGLAsset(new URL("https://cdn.example/game.loader.js"))).toBe(true);
+    expect(isUnityWebGLAsset(new URL("https://cdn.example/Build/game.framework.js"))).toBe(true);
+  });
+
+  it("recognizes common Unity binary assets in Build folders", () => {
+    for (const file of ["game.wasm", "game.wasm.br", "game.data", "game.data.br", "game.symbols.json", "game.worker.js"]) {
+      expect(isUnityWebGLAsset(new URL(`https://cdn.example/Build/${file}`))).toBe(true);
+    }
+  });
+
+  it("does not classify ordinary site assets as Unity runtime files", () => {
+    expect(isUnityWebGLAsset(new URL("https://cdn.example/assets/app.js"))).toBe(false);
+    expect(isUnityWebGLAsset(new URL("https://cdn.example/images/banner.png"))).toBe(false);
+  });
+
+  it("detects Unity pages so their inline loader code is not rewritten", () => {
+    expect(isUnityWebGLPage('<canvas id="unity-canvas"></canvas><script>createUnityInstance(canvas, config)</script>')).toBe(true);
+    expect(isUnityWebGLPage("<html><body><h1>Ordinary page</h1></body></html>")).toBe(false);
   });
 });
 
