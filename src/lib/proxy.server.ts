@@ -291,7 +291,7 @@ export async function handleProxy(request: Request): Promise<Response> {
     const path = target.pathname.toLowerCase();
     if (/\.wasm(?:\.br|\.gz)?$/.test(path)) out.set("content-type", "application/wasm");
     else if (/\.swf(?:\.br|\.gz)?$/.test(path)) out.set("content-type", "application/x-shockwave-flash");
-    else if (/\.(?:loader|framework|worker)\.js(?:\.br|\.gz)?$/.test(path) && !/javascript|ecmascript/.test(type)) {
+    else if (/\.(?:js|mjs)(?:\.br|\.gz)?$/.test(path) && !/javascript|ecmascript/.test(type)) {
       out.set("content-type", "text/javascript; charset=utf-8");
     } else if (/\.symbols\.json(?:\.br|\.gz)?$/.test(path) && !type.includes("json")) {
       out.set("content-type", "application/json; charset=utf-8");
