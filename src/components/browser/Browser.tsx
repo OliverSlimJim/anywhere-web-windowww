@@ -370,6 +370,7 @@ function BrowserTab({
   const [showTools, setShowTools] = useState(false);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [siteIssue, setSiteIssue] = useState("");
+  const [gameHint, setGameHint] = useState<"unity" | "canvas" | "none">("none");
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const pending = useRef(false);
@@ -412,6 +413,7 @@ function BrowserTab({
       setLoading(true);
       setSwBlocked(false);
       setSiteIssue("");
+      setGameHint("none");
       setTitle("");
       setFrameSrc(toProxyUrl(v.url));
       setFrameKey((k) => k + 1);
@@ -530,6 +532,9 @@ function BrowserTab({
       /* ignore */
     }
     const pageText = String(t + " " + bodyText).toLowerCase();
+    const markup = doc?.documentElement?.innerHTML ?? "";
+    const isUnity = /createUnityInstance|UnityLoader|unity-canvas|Unity WebGL Player|data-unity-webgl|\\.(?:loader|framework)\\.js/i.test(markup);
+    setGameHint(isUnity ? "unity" : doc?.querySelector("canvas") ? "canvas" : "none");
     const isChallenge = /just a moment|verify (that )?you are human|security verification|checking your browser|performing security verification|captcha|cf-ray|cloudflare ray id/.test(pageText);
     if (isChallenge) {
       setSiteIssue("This site is asking for browser or human verification. The proxy preview cannot complete every verification flow.");
@@ -755,6 +760,12 @@ function BrowserTab({
               {!isSnokido && !isKahootSi && (
                 <p className="mt-4 rounded-lg bg-secondary/50 p-3 text-sm text-muted-foreground">Site helper: this page has no special rule. Use “Open normally in this tab” to test it outside the proxy, or retry the proxy preview to compare behavior.</p>
               )}
+              {gameHint !== "none" && (
+                <div className="mt-4 rounded-lg border border-border bg-secondary/50 p-3 text-sm">
+                  <p className="font-medium">{gameHint === "unity" ? "Unity WebGL game detected" : "Canvas-based web content detected"}</p>
+                  <p className="mt-1 text-muted-foreground">{gameHint === "unity" ? "The proxy now preserves common Unity loader/framework scripts and Build assets instead of rewriting their runtime code. If loading still stalls, the game may require cross-origin isolation, a direct browser session, or asset hosts that the proxy cannot reproduce." : "Canvas games often need working keyboard focus, audio after a user click, and fullscreen or pointer-lock permission. Click inside the game first; if it still fails, compare with normal browser navigation."}</p>
+                </div>
+              )}
               <div className="mt-4 rounded-lg bg-secondary/70 p-3 text-sm">
                 <p className="font-medium">Native Browser Mode</p>
                 <p className="mt-1 text-muted-foreground">Open the site as a normal top-level page in this same browser tab. It will not be embedded or routed through Deka's proxy, so the website can use the browser's regular JavaScript, storage, cookies, redirects, and verification flow. This temporarily leaves Deka Browser; use the browser Back button to return.</p>
@@ -883,7 +894,7 @@ function BrowserTab({
             ref={frameRef}
             src={frameSrc}
             title="Web page"
-            allow="autoplay; fullscreen; clipboard-write; encrypted-media; picture-in-picture"
+            allow="autoplay; fullscreen; clipboard-write; encrypted-media; picture-in-picture; gamepad; screen-wake-lock"
             allowFullScreen
             onLoad={onFrameLoad}
             sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-presentation allow-pointer-lock allow-orientation-lock"
