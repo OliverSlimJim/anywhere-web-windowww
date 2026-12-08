@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download, Gift, Snowflake, Sparkles, TreePine } from "lucide-react";
+import { AppWindow, FileText, FolderOpen, Globe2, Sparkles, TerminalSquare } from "lucide-react";
 
 import {
   Dialog,
@@ -10,33 +10,29 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-const CHANGELOG_VERSION = "2026-12-03-download-auth-compat";
+const CHANGELOG_VERSION = "2026-12-08-deka-os";
 const STORAGE_KEY = "slipstream-seen-changelog";
 
 const updates = [
   {
-    icon: TreePine,
-    title: "Christmas colors are here",
-    description:
-      "The classic Matrix green look has been refreshed with cranberry red, evergreen accents, and warm holiday gold.",
+    icon: AppWindow,
+    title: "Welcome to DEKA OS",
+    description: "Your browser now lives on a full desktop with draggable, resizable app windows, a launcher, and a dock.",
   },
   {
-    icon: Snowflake,
-    title: "Snowfall intro",
-    description:
-      "The startup screen now has drifting snowflakes and festive lights instead of falling Matrix characters.",
+    icon: Globe2,
+    title: "Deka Browser is still here",
+    description: "All your tabs, bookmarks, media panels, downloads, and compatible extensions remain inside the Browser app.",
   },
   {
-    icon: Gift,
-    title: "Better movie-streaming compatibility",
-    description:
-      "The proxy now rewrites MPEG-DASH manifests as well as HLS playlists, helping more video streams load their media segments correctly.",
+    icon: FileText,
+    title: "Room for your own stuff",
+    description: "Notes saves your writing on this device, Calculator handles quick math, and Files keeps local documents and images private.",
   },
   {
-    icon: Download,
-    title: "Downloads and login compatibility",
-    description:
-      "Use the download button to save the current page or file. Cookie handling now preserves supported SameSite settings for more reliable sign-in sessions.",
+    icon: TerminalSquare,
+    title: "Make it yours",
+    description: "Try the DEKA terminal, then open Settings to change your name, accent color, wallpaper, snow, and motion.",
   },
 ];
 
@@ -45,11 +41,8 @@ export function ChangelogDialog() {
 
   useEffect(() => {
     try {
-      if (window.localStorage.getItem(STORAGE_KEY) !== CHANGELOG_VERSION) {
-        setOpen(true);
-      }
+      if (window.localStorage.getItem(STORAGE_KEY) !== CHANGELOG_VERSION) setOpen(true);
     } catch {
-      // If storage is unavailable, still show the latest changes for this session.
       setOpen(true);
     }
   }, []);
@@ -67,21 +60,17 @@ export function ChangelogDialog() {
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto border-primary/40 bg-card text-card-foreground shadow-[0_0_50px_oklch(0.72_0.2_25/0.18)] sm:max-w-lg">
+      <DialogContent className="z-[400] max-h-[85vh] overflow-y-auto border-primary/40 bg-card text-card-foreground shadow-[0_0_50px_oklch(0.72_0.2_25/0.18)] sm:max-w-lg">
         <DialogHeader className="pr-7 text-left">
           <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl border border-primary/40 bg-primary/10 text-primary">
             <Sparkles className="h-5 w-5" aria-hidden="true" />
           </div>
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">
-            🎄 Slipstream · Holiday update
-          </p>
-          <DialogTitle className="font-display text-2xl">What’s new?</DialogTitle>
-          <DialogDescription>
-            A little holiday refresh for your browser.
-          </DialogDescription>
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">DEKA OS · Version 1.0</p>
+          <DialogTitle className="font-display text-2xl">Your new little desktop</DialogTitle>
+          <DialogDescription>The same web superpowers, with much more to play with.</DialogDescription>
         </DialogHeader>
 
-        <div className="my-2 space-y-4">
+        <div className="my-2 space-y-3">
           {updates.map(({ icon: Icon, title, description }) => (
             <div key={title} className="flex gap-3 rounded-xl border border-primary/20 bg-secondary/50 p-3">
               <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -89,21 +78,15 @@ export function ChangelogDialog() {
               </div>
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                  {description}
-                </p>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
               </div>
             </div>
           ))}
         </div>
 
         <DialogFooter>
-          <button
-            type="button"
-            onClick={() => handleOpenChange(false)}
-            className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          >
-            Got it
+          <button type="button" onClick={() => handleOpenChange(false)} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <FolderOpen className="h-4 w-4" /> Enter DEKA OS
           </button>
         </DialogFooter>
       </DialogContent>

@@ -1,21 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { Browser } from "@/components/browser/Browser";
+import { DekaOS } from "@/components/deka/DekaOS";
 import { ChangelogDialog } from "@/components/ChangelogDialog";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Slipstream: a web browser inside a web page" },
+      { title: "DEKA OS — a tiny world in your browser" },
       {
         name: "description",
         content:
-          "Search and open any website, including YouTube and SoundCloud, in a browser that lives inside this page.",
+          "Explore DEKA OS, a playful web desktop with a built-in browser, notes, files, terminal, calculator, and personalization.",
       },
-      { property: "og:title", content: "Slipstream: a web browser inside a web page" },
+      { property: "og:title", content: "DEKA OS — a tiny world in your browser" },
       {
         property: "og:description",
-        content: "Search and open any website, including YouTube and SoundCloud, without leaving this page.",
+        content: "Open apps, make it yours, and explore the web from a desktop that lives inside this page.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -26,8 +26,8 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   return (
-    <main className="h-screen bg-background p-2 sm:p-4">
-      <Browser />
+    <main className="h-[100dvh] overflow-hidden bg-background">
+      <DekaOS />
       <ChangelogDialog />
     </main>
   );

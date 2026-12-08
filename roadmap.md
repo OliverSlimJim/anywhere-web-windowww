@@ -1,5 +1,10 @@
 # Roadmap
 
+- [ ] Turn the site into DEKA OS with a boot screen, desktop, draggable/resizable windows, app launcher, dock, and quick controls
+- [ ] Keep Deka Browser working as the main DEKA OS app
+- [ ] Add working Notes, local Files, Terminal, Calculator, and personalization Settings apps
+- [ ] Verify the desktop flow on desktop and mobile-sized screens
+
 - [x] Multiple tabs that stay loaded when switching (and restore after reload)
 - [x] Bookmark manager (star button, bookmarks bar, manage/edit/delete)
 - [x] No white flashes while pages load (Brave flashing white)

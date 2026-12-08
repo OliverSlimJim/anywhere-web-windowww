@@ -1,0 +1,356 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AppWindow,
+  Calculator,
+  ChevronRight,
+  Clock3,
+  FileText,
+  FolderOpen,
+  Globe2,
+  Grid2X2,
+  LockKeyhole,
+  Power,
+  Search,
+  Settings,
+  SlidersHorizontal,
+  Snowflake,
+  Sparkles,
+  TerminalSquare,
+  Wifi,
+  WifiOff,
+  type LucideIcon,
+} from "lucide-react";
+
+import { Browser } from "@/components/browser/Browser";
+import { CalculatorApp } from "./apps/CalculatorApp";
+import { FilesApp } from "./apps/FilesApp";
+import { NotesApp } from "./apps/NotesApp";
+import { SettingsApp } from "./apps/SettingsApp";
+import { TerminalApp } from "./apps/TerminalApp";
+import { OsWindow, type DesktopWindow } from "./OsWindow";
+import {
+  DEFAULT_PREFERENCES,
+  PREFERENCES_KEY,
+  normalizePreferences,
+  type AppId,
+  type DekaPreferences,
+} from "./os-config";
+
+type AppDefinition = {
+  id: AppId;
+  name: string;
+  description: string;
+  icon: LucideIcon;
+};
+
+const APPS: AppDefinition[] = [
+  { id: "browser", name: "Deka Browser", description: "Explore the web without leaving DEKA", icon: Globe2 },
+  { id: "notes", name: "Notes", description: "Ideas and reminders, saved locally", icon: FileText },
+  { id: "files", name: "Files", description: "Your private on-device file shelf", icon: FolderOpen },
+  { id: "terminal", name: "Terminal", description: "A tiny command line for DEKA", icon: TerminalSquare },
+  { id: "calculator", name: "Calculator", description: "Quick math, no distractions", icon: Calculator },
+  { id: "settings", name: "Settings", description: "Color, wallpaper, and motion", icon: Settings },
+];
+
+const INITIAL_WINDOWS: Record<AppId, DesktopWindow> = {
+  browser: { id: "browser", x: 180, y: 44, width: 960, height: 640, z: 20, open: true, minimized: false, maximized: false },
+  notes: { id: "notes", x: 230, y: 70, width: 720, height: 540, z: 10, open: false, minimized: false, maximized: false },
+  files: { id: "files", x: 260, y: 85, width: 760, height: 540, z: 10, open: false, minimized: false, maximized: false },
+  terminal: { id: "terminal", x: 290, y: 100, width: 680, height: 440, z: 10, open: false, minimized: false, maximized: false },
+  calculator: { id: "calculator", x: 350, y: 70, width: 360, height: 540, z: 10, open: false, minimized: false, maximized: false },
+  settings: { id: "settings", x: 250, y: 60, width: 700, height: 580, z: 10, open: false, minimized: false, maximized: false },
+};
+
+function fitWindow(windowState: DesktopWindow): DesktopWindow {
+  const availableWidth = Math.max(320, window.innerWidth);
+  const availableHeight = Math.max(340, window.innerHeight - 104);
+  const width = Math.min(windowState.width, availableWidth - 16);
+  const height = Math.min(windowState.height, availableHeight - 16);
+  return {
+    ...windowState,
+    width,
+    height,
+    x: Math.max(4, Math.min(windowState.x, availableWidth - width - 4)),
+    y: Math.max(4, Math.min(windowState.y, availableHeight - height - 4)),
+  };
+}
+
+function AmbientSnow() {
+  return (
+    <div className="deka-snow" aria-hidden="true">
+      {Array.from({ length: 28 }, (_, index) => (
+        <span
+          key={index}
+          style={{
+            left: `${(index * 37 + 11) % 100}%`,
+            animationDelay: `${-(index % 14) * 0.8}s`,
+            animationDuration: `${9 + (index % 7)}s`,
+            opacity: 0.2 + (index % 5) * 0.1,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function BootScreen({ onDone }: { onDone: () => void }) {
+  return (
+    <button type="button" className="deka-boot" onClick={onDone} aria-label="Skip DEKA OS startup">
+      <div className="deka-boot-mark"><span>D</span></div>
+      <p className="font-display text-4xl font-bold tracking-tight text-foreground">DEKA <span className="text-primary">OS</span></p>
+      <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.3em] text-muted-foreground">A little world in your browser</p>
+      <div className="deka-boot-progress"><span /></div>
+      <p className="mt-4 font-mono text-[10px] text-muted-foreground">Starting desktop services…</p>
+    </button>
+  );
+}
+
+function DesktopSummary({ time, userName }: { time: Date | null; userName: string }) {
+  const hour = time?.getHours() ?? 12;
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  return (
+    <aside className="desktop-summary" aria-label="Desktop summary">
+      <div className="flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.2em] text-primary"><Sparkles className="h-3 w-3" /> Welcome home</div>
+      <p className="mt-5 font-display text-3xl font-semibold text-foreground">{time ? time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "--:--"}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{time ? time.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }) : "Loading calendar"}</p>
+      <div className="my-5 h-px bg-border/70" />
+      <p className="text-sm text-foreground">{greeting}, <span className="text-primary">{userName}</span>.</p>
+      <p className="mt-2 max-w-56 text-xs leading-5 text-muted-foreground">Everything here runs locally, except the websites you choose to visit.</p>
+      <div className="mt-5 flex items-center gap-2 rounded-lg border bg-card/60 px-3 py-2 text-[11px] text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-chart-4" /> Desktop ready</div>
+    </aside>
+  );
+}
+
+export function DekaOS() {
+  const [windows, setWindows] = useState<Record<AppId, DesktopWindow>>(INITIAL_WINDOWS);
+  const [activeApp, setActiveApp] = useState<AppId>("browser");
+  const [preferences, setPreferences] = useState<DekaPreferences>(DEFAULT_PREFERENCES);
+  const [preferencesReady, setPreferencesReady] = useState(false);
+  const [startOpen, setStartOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [booting, setBooting] = useState(true);
+  const [launcherQuery, setLauncherQuery] = useState("");
+  const [time, setTime] = useState<Date | null>(null);
+  const [online, setOnline] = useState(true);
+  const zRef = useRef(21);
+
+  useEffect(() => {
+    try {
+      setPreferences(normalizePreferences(JSON.parse(localStorage.getItem(PREFERENCES_KEY) || "null")));
+      if (sessionStorage.getItem("deka-os-booted")) setBooting(false);
+      else sessionStorage.setItem("deka-os-booted", "1");
+    } catch {
+      // Defaults keep the desktop usable when storage is restricted.
+    }
+    setPreferencesReady(true);
+    setTime(new Date());
+    setOnline(navigator.onLine);
+
+    const desktopHeight = window.innerHeight - 104;
+    setWindows((current) => ({
+      ...current,
+      browser: {
+        ...current.browser,
+        x: window.innerWidth < 800 ? 8 : Math.max(180, (window.innerWidth - Math.min(1000, window.innerWidth - 220)) / 2 + 70),
+        y: window.innerWidth < 800 ? 8 : 34,
+        width: Math.min(1000, window.innerWidth - (window.innerWidth < 800 ? 16 : 220)),
+        height: Math.min(650, desktopHeight - (window.innerWidth < 800 ? 16 : 56)),
+      },
+    }));
+
+    const clock = window.setInterval(() => setTime(new Date()), 1000);
+    const boot = window.setTimeout(() => setBooting(false), 1600);
+    const updateOnline = () => setOnline(navigator.onLine);
+    window.addEventListener("online", updateOnline);
+    window.addEventListener("offline", updateOnline);
+    return () => {
+      window.clearInterval(clock);
+      window.clearTimeout(boot);
+      window.removeEventListener("online", updateOnline);
+      window.removeEventListener("offline", updateOnline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!preferencesReady) return;
+    try {
+      localStorage.setItem(PREFERENCES_KEY, JSON.stringify(preferences));
+    } catch {
+      // The current session still reflects the selected appearance.
+    }
+    document.documentElement.dataset.dekaAccent = preferences.accent;
+    document.documentElement.dataset.dekaMotion = preferences.reduceMotion ? "reduced" : "full";
+  }, [preferences, preferencesReady]);
+
+  const focusApp = useCallback((id: AppId) => {
+    zRef.current += 1;
+    const z = zRef.current;
+    setActiveApp(id);
+    setWindows((current) => ({ ...current, [id]: { ...current[id], z, minimized: false } }));
+  }, []);
+
+  const openApp = useCallback((id: AppId) => {
+    zRef.current += 1;
+    const z = zRef.current;
+    setActiveApp(id);
+    setWindows((current) => ({ ...current, [id]: { ...fitWindow(current[id]), open: true, minimized: false, z } }));
+    setStartOpen(false);
+    setQuickOpen(false);
+    setLauncherQuery("");
+  }, []);
+
+  const updateWindow = (id: AppId, patch: Partial<DesktopWindow>) => {
+    setWindows((current) => ({ ...current, [id]: { ...current[id], ...patch } }));
+  };
+
+  const closeApp = (id: AppId) => {
+    setWindows((current) => ({ ...current, [id]: { ...current[id], open: false, minimized: false } }));
+    if (activeApp === id) {
+      const next = APPS.find((app) => app.id !== id && windows[app.id].open && !windows[app.id].minimized);
+      if (next) setActiveApp(next.id);
+    }
+  };
+
+  const dockAction = (id: AppId) => {
+    const target = windows[id];
+    if (!target.open) {
+      openApp(id);
+    } else if (target.minimized) {
+      focusApp(id);
+    } else if (activeApp === id) {
+      updateWindow(id, { minimized: true });
+    } else {
+      focusApp(id);
+    }
+  };
+
+  const filteredApps = useMemo(() => {
+    const query = launcherQuery.trim().toLowerCase();
+    return query ? APPS.filter((app) => `${app.name} ${app.description}`.toLowerCase().includes(query)) : APPS;
+  }, [launcherQuery]);
+
+  const renderApp = (id: AppId) => {
+    switch (id) {
+      case "browser": return <Browser />;
+      case "notes": return <NotesApp />;
+      case "files": return <FilesApp />;
+      case "terminal": return <TerminalApp userName={preferences.userName} onOpenApp={openApp} />;
+      case "calculator": return <CalculatorApp />;
+      case "settings": return <SettingsApp preferences={preferences} onChange={setPreferences} />;
+    }
+  };
+
+  return (
+    <div className={`deka-os wallpaper-${preferences.wallpaper}`}>
+      <div className="deka-wallpaper" aria-hidden="true" />
+      {preferences.snow && <AmbientSnow />}
+
+      <header className="deka-topbar">
+        <button type="button" className="flex items-center gap-2" onClick={() => { setStartOpen((open) => !open); setQuickOpen(false); }} aria-label="Open system menu">
+          <span className="deka-mini-mark">D</span>
+          <span className="font-display text-xs font-semibold tracking-wide text-foreground">DEKA OS</span>
+        </button>
+        <div className="ml-4 hidden items-center gap-1.5 text-[10px] text-muted-foreground sm:flex"><AppWindow className="h-3 w-3" /> {APPS.find((app) => app.id === activeApp)?.name}</div>
+        <div className="ml-auto flex items-center gap-3">
+          <span className="hidden items-center gap-1.5 text-[10px] text-muted-foreground sm:flex">{online ? <Wifi className="h-3 w-3 text-chart-4" /> : <WifiOff className="h-3 w-3 text-destructive" />}{online ? "Online" : "Offline"}</span>
+          <span className="font-mono text-[11px] text-foreground">{time ? time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "--:--"}</span>
+          <button type="button" className="topbar-icon" onClick={() => { setQuickOpen((open) => !open); setStartOpen(false); }} aria-label="Open quick settings" aria-expanded={quickOpen}><SlidersHorizontal className="h-3.5 w-3.5" /></button>
+        </div>
+      </header>
+
+      <section className="deka-desktop" aria-label="DEKA OS desktop">
+        <div className="desktop-icons">
+          {APPS.map((app) => (
+            <button type="button" key={app.id} className="desktop-icon" onClick={() => openApp(app.id)}>
+              <span className="desktop-icon-art"><app.icon className="h-5 w-5" /></span>
+              <span>{app.name}</span>
+            </button>
+          ))}
+        </div>
+        <DesktopSummary time={time} userName={preferences.userName} />
+
+        {APPS.map((app) => {
+          const windowState = windows[app.id];
+          if (!windowState.open || windowState.minimized) return null;
+          return (
+            <OsWindow
+              key={app.id}
+              state={windowState}
+              title={app.name}
+              icon={app.icon}
+              active={activeApp === app.id}
+              onFocus={() => focusApp(app.id)}
+              onChange={(patch) => updateWindow(app.id, patch)}
+              onClose={() => closeApp(app.id)}
+            >
+              {renderApp(app.id)}
+            </OsWindow>
+          );
+        })}
+      </section>
+
+      {(startOpen || quickOpen) && <button type="button" className="deka-menu-backdrop" aria-label="Close menu" onClick={() => { setStartOpen(false); setQuickOpen(false); }} />}
+
+      {startOpen && (
+        <section className="deka-start-menu" aria-label="DEKA app launcher">
+          <div className="mb-4 flex items-center gap-3">
+            <div className="deka-avatar">{preferences.userName.charAt(0).toUpperCase() || "D"}</div>
+            <div><p className="text-sm font-semibold text-foreground">{preferences.userName}</p><p className="text-[10px] text-muted-foreground">Local DEKA session</p></div>
+            <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-2 py-1 font-mono text-[9px] text-primary">OS 1.0</span>
+          </div>
+          <label className="launcher-search"><Search className="h-4 w-4 text-muted-foreground" /><input autoFocus value={launcherQuery} onChange={(event) => setLauncherQuery(event.target.value)} placeholder="Find an app…" aria-label="Find an app" className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground" /></label>
+          <div className="mb-2 mt-5 flex items-center justify-between"><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{launcherQuery ? "Results" : "All apps"}</p><Grid2X2 className="h-3.5 w-3.5 text-muted-foreground" /></div>
+          <div className="grid grid-cols-2 gap-2">
+            {filteredApps.map((app) => (
+              <button type="button" key={app.id} className="launcher-app" onClick={() => openApp(app.id)}>
+                <span className="launcher-app-icon"><app.icon className="h-5 w-5" /></span>
+                <span className="min-w-0 text-left"><span className="block truncate text-xs font-medium text-foreground">{app.name}</span><span className="mt-0.5 block truncate text-[10px] text-muted-foreground">{app.description}</span></span>
+              </button>
+            ))}
+          </div>
+          {!filteredApps.length && <p className="py-8 text-center text-xs text-muted-foreground">No apps match “{launcherQuery}”.</p>}
+          <div className="mt-4 flex items-center justify-between border-t pt-3">
+            <span className="text-[10px] text-muted-foreground">Made for exploring</span>
+            <button type="button" onClick={() => { setLocked(true); setStartOpen(false); }} className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><Power className="h-3.5 w-3.5" /> Lock</button>
+          </div>
+        </section>
+      )}
+
+      {quickOpen && (
+        <section className="deka-quick-panel" aria-label="Quick settings">
+          <div className="flex items-center gap-2"><SlidersHorizontal className="h-4 w-4 text-primary" /><h2 className="text-sm font-semibold text-foreground">Quick settings</h2></div>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button type="button" className={`quick-setting ${preferences.snow ? "quick-setting-on" : ""}`} onClick={() => setPreferences((current) => ({ ...current, snow: !current.snow }))}><Snowflake className="h-4 w-4" /><span>Snow</span><span className="text-[9px] opacity-70">{preferences.snow ? "On" : "Off"}</span></button>
+            <button type="button" className={`quick-setting ${preferences.reduceMotion ? "quick-setting-on" : ""}`} onClick={() => setPreferences((current) => ({ ...current, reduceMotion: !current.reduceMotion }))}><Sparkles className="h-4 w-4" /><span>Motion</span><span className="text-[9px] opacity-70">{preferences.reduceMotion ? "Reduced" : "Full"}</span></button>
+          </div>
+          <div className="mt-3 rounded-xl border bg-secondary/50 p-3"><div className="flex items-center gap-2 text-xs text-foreground">{online ? <Wifi className="h-3.5 w-3.5 text-chart-4" /> : <WifiOff className="h-3.5 w-3.5 text-destructive" />}{online ? "Network available" : "You’re offline"}</div><p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">Notes, Files, Calculator, and Terminal still work offline.</p></div>
+          <button type="button" onClick={() => { setLocked(true); setQuickOpen(false); }} className="mt-3 flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><span className="flex items-center gap-2"><LockKeyhole className="h-3.5 w-3.5" /> Lock desktop</span><ChevronRight className="h-3.5 w-3.5" /></button>
+        </section>
+      )}
+
+      <nav className="deka-dock" aria-label="DEKA dock">
+        <button type="button" className={`dock-button dock-start ${startOpen ? "dock-button-active" : ""}`} onClick={() => { setStartOpen((open) => !open); setQuickOpen(false); }} aria-label="Open app launcher" aria-expanded={startOpen}><span className="deka-mini-mark">D</span></button>
+        <span className="dock-divider" />
+        {APPS.map((app) => {
+          const state = windows[app.id];
+          return (
+            <button type="button" key={app.id} className={`dock-button ${activeApp === app.id && state.open && !state.minimized ? "dock-button-active" : ""}`} onClick={() => dockAction(app.id)} aria-label={`${state.open ? "Show" : "Open"} ${app.name}`} title={app.name}>
+              <app.icon className="h-5 w-5" />
+              {state.open && <span className={`dock-running-dot ${state.minimized ? "opacity-30" : ""}`} />}
+            </button>
+          );
+        })}
+        <span className="dock-divider" />
+        <button type="button" className="dock-button hidden sm:inline-flex" onClick={() => setLocked(true)} aria-label="Lock desktop"><LockKeyhole className="h-4 w-4" /></button>
+      </nav>
+
+      {locked && (
+        <div className="deka-lock-screen">
+          <div className="text-center"><Clock3 className="mx-auto mb-5 h-6 w-6 text-primary" /><p className="font-display text-6xl font-semibold text-foreground">{time ? time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "--:--"}</p><p className="mt-2 text-sm text-muted-foreground">{time?.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</p><button type="button" onClick={() => setLocked(false)} className="mt-8 rounded-full border border-primary/40 bg-primary/10 px-6 py-2.5 text-sm text-primary transition-colors hover:bg-primary hover:text-primary-foreground">Return to desktop</button></div>
+        </div>
+      )}
+      {booting && <BootScreen onDone={() => setBooting(false)} />}
+    </div>
+  );
+}

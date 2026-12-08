@@ -1,0 +1,33 @@
+export type AppId = "browser" | "notes" | "files" | "terminal" | "calculator" | "settings";
+export type AccentName = "cranberry" | "evergreen" | "gold";
+export type WallpaperName = "aurora" | "grid" | "solstice";
+
+export type DekaPreferences = {
+  userName: string;
+  accent: AccentName;
+  wallpaper: WallpaperName;
+  snow: boolean;
+  reduceMotion: boolean;
+};
+
+export const DEFAULT_PREFERENCES: DekaPreferences = {
+  userName: "Maxwell",
+  accent: "cranberry",
+  wallpaper: "aurora",
+  snow: true,
+  reduceMotion: false,
+};
+
+export const PREFERENCES_KEY = "deka-os-preferences-v1";
+
+export function normalizePreferences(value: unknown): DekaPreferences {
+  if (!value || typeof value !== "object") return DEFAULT_PREFERENCES;
+  const candidate = value as Partial<DekaPreferences>;
+  return {
+    userName: typeof candidate.userName === "string" && candidate.userName.trim() ? candidate.userName.slice(0, 24) : DEFAULT_PREFERENCES.userName,
+    accent: candidate.accent === "evergreen" || candidate.accent === "gold" ? candidate.accent : "cranberry",
+    wallpaper: candidate.wallpaper === "grid" || candidate.wallpaper === "solstice" ? candidate.wallpaper : "aurora",
+    snow: typeof candidate.snow === "boolean" ? candidate.snow : true,
+    reduceMotion: typeof candidate.reduceMotion === "boolean" ? candidate.reduceMotion : false,
+  };
+}

@@ -67,102 +67,8 @@ type TabInfo = { id: number; entry: string };
 type Bookmark = { url: string; title: string };
 const TABS_KEY = "deka-tabs";
 const BM_KEY = "deka-bookmarks";
-const INTRO_KEY = "deka-intro-seen-christmas-2026";
-
 function pickFunny() {
   return FUNNY_MESSAGES[Math.floor(Math.random() * FUNNY_MESSAGES.length)]!;
-}
-
-function IntroScreen({ onDone }: { onDone: () => void }) {
-  const [leaving, setLeaving] = useState(false);
-
-  const finish = () => {
-    if (leaving) return;
-    setLeaving(true);
-    window.localStorage.setItem(INTRO_KEY, "1");
-    window.setTimeout(onDone, 520);
-  };
-
-  useEffect(() => {
-    const id = window.setTimeout(finish, 3200);
-    return () => window.clearTimeout(id);
-  }, []);
-
-  return (
-    <div className={`deka-intro ${leaving ? "leaving" : ""}`} onClick={finish} role="button" tabIndex={0}>
-      <div className="matrix-rain" aria-hidden>
-        <ChristmasSnow />
-      </div>
-      <div className="relative z-10 flex flex-col items-center gap-6 px-6 text-center">
-        <p className="font-mono text-xs tracking-[0.35em] text-primary/90 uppercase">❄ Holiday edition ❄</p>
-        <h1 className="font-display text-5xl font-bold tracking-tight text-foreground sm:text-7xl glow-text">
-          Deka<span className="text-primary"> Browser</span> <span aria-hidden="true">🎄</span>
-        </h1>
-        <p className="max-w-md font-mono text-sm text-muted-foreground">
-          A little holiday magic, with the same browser inside a page.
-        </p>
-        <button
-          type="button"
-          onClick={finish}
-          className="mt-4 rounded-full border border-primary/50 bg-primary/10 px-6 py-2 font-mono text-sm text-primary transition-all hover:bg-primary hover:text-primary-foreground hover:shadow-[0_0_24px_oklch(0.72_0.2_25/0.45)]"
-        >
-          Enter →
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function ChristmasSnow() {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    let w = (canvas.width = window.innerWidth);
-    let h = (canvas.height = window.innerHeight);
-    const flakes = Array.from({ length: Math.max(45, Math.floor(w / 12)) }, () => ({
-      x: Math.random() * w,
-      y: Math.random() * h,
-      speed: 0.35 + Math.random() * 1.15,
-      size: 8 + Math.random() * 12,
-      drift: (Math.random() - 0.5) * 0.7,
-      symbol: Math.random() > 0.5 ? "❄" : "✦",
-      color: ["#f8fafc", "#dc2626", "#16a34a", "#fbbf24"][Math.floor(Math.random() * 4)]!,
-    }));
-    let raf = 0;
-    const draw = () => {
-      ctx.clearRect(0, 0, w, h);
-      for (const flake of flakes) {
-        ctx.globalAlpha = 0.35 + (flake.size / 20) * 0.45;
-        ctx.fillStyle = flake.color;
-        ctx.font = `${flake.size}px sans-serif`;
-        ctx.fillText(flake.symbol, flake.x, flake.y);
-        flake.y += flake.speed;
-        flake.x += flake.drift + Math.sin(flake.y / 45) * 0.25;
-        if (flake.y > h + 20) {
-          flake.y = -20;
-          flake.x = Math.random() * w;
-        }
-        if (flake.x > w + 20) flake.x = -20;
-        if (flake.x < -20) flake.x = w + 20;
-      }
-      ctx.globalAlpha = 1;
-      raf = requestAnimationFrame(draw);
-    };
-    raf = requestAnimationFrame(draw);
-    const onResize = () => {
-      w = canvas.width = window.innerWidth;
-      h = canvas.height = window.innerHeight;
-    };
-    window.addEventListener("resize", onResize);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("resize", onResize);
-    };
-  }, []);
-  return <canvas ref={ref} className="h-full w-full" />;
 }
 
 function LoadingOverlay({ message }: { message: string }) {
@@ -182,7 +88,6 @@ export function Browser() {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [ready, setReady] = useState(false);
   const [manage, setManage] = useState(false);
-  const [showIntro, setShowIntro] = useState(false);
   const [extensions, setExtensions] = useState<BrowserExtension[]>([]);
   const nextId = useRef(2);
 
@@ -208,7 +113,6 @@ export function Browser() {
         setActive(list[Math.min(t.active, list.length - 1)]?.id ?? 1);
       }
       setBookmarks(JSON.parse(localStorage.getItem(BM_KEY) || "[]") as Bookmark[]);
-      if (!localStorage.getItem(INTRO_KEY)) setShowIntro(true);
     } catch {
       /* ignore */
     }
@@ -245,15 +149,8 @@ export function Browser() {
   };
 
   return (
-    <>
-      {showIntro && <IntroScreen onDone={() => setShowIntro(false)} />}
-      <div className="browser-window">
+      <div className="browser-window browser-app-window">
         <div className="flex items-end gap-2 overflow-x-auto bg-chrome px-3 pt-2">
-          <div className="mb-2 flex flex-none gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-destructive/80" />
-            <span className="h-3 w-3 rounded-full bg-primary/80" />
-            <span className="h-3 w-3 rounded-full bg-chart-4/80" />
-          </div>
           {tabs.map((t) => (
             <div
               key={t.id}
@@ -328,7 +225,6 @@ export function Browser() {
           </div>
         )}
       </div>
-    </>
   );
 }
 
@@ -835,7 +731,7 @@ function BrowserTab({
               <h1 className="font-display text-5xl font-bold tracking-tight text-foreground sm:text-6xl glow-text">
                 Deka<span className="text-primary"> Browser</span>
               </h1>
-              <p className="mt-2 font-mono text-sm text-muted-foreground">Search or open any website. Holiday mode is on. ❄</p>
+              <p className="mt-2 font-mono text-sm text-muted-foreground">Your window to the web, right inside DEKA OS.</p>
             </div>
             <form onSubmit={submit} className="address-field h-12 w-full max-w-xl flex-none font-sans text-base">
               <Search className="h-4 w-4 text-muted-foreground" />
