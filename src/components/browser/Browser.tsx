@@ -652,6 +652,22 @@ function BrowserTab({
                 </div>
               )}
               {isKahootSi && (
+                <div className="mt-4 rounded-lg border border-border bg-secondary/50 p-3 text-sm">
+                  <p className="font-medium">Website Repair Helper</p>
+                  <p className="mt-1 text-muted-foreground">This helper checks the address DEKA is generating and gives you safe ways to compare the proxy preview with normal browser navigation. It cannot repair an error returned by the destination server or bypass its access controls.</p>
+                  <p className="mt-3 font-medium">Proxy route DEKA is using</p>
+                  <code className="mt-1 block max-h-20 overflow-auto break-all rounded bg-background p-2 text-xs">{curUrl ? toProxyUrl(curUrl) : "No website address available"}</code>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground" onClick={() => { setShowDiagnostics(false); reload(); }}>
+                      Retry proxy preview
+                    </button>
+                    <button type="button" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-secondary" onClick={() => setSiteIssue("Repair check: DEKA generated the proxy route shown above. If the same router 404 returns after retrying, the next step is to inspect the server response and deployed route; repeated retries alone will not fix a server-side routing mismatch.")}>
+                      Explain this error
+                    </button>
+                  </div>
+                </div>
+              )}
+              {isKahootSi && (
                 <div role="alert" className="mt-4 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
                   <p className="font-medium">Domain safety warning</p>
                   <p className="mt-1 text-muted-foreground">kahoot.si is not Kahoot!’s official domain. An independent scan has raised concerns about this site, so don’t enter your password or personal information there. Use the official Kahoot! service instead.</p>
