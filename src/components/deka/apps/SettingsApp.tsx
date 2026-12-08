@@ -1,11 +1,19 @@
 import { Check, Monitor, RotateCcw, Snowflake, Sparkles, UserRound } from "lucide-react";
 
-import { DEFAULT_PREFERENCES, type AccentName, type DekaPreferences, type WallpaperName } from "../os-config";
+import { DEFAULT_PREFERENCES, type AccentName, type DekaPreferences, type WallpaperName, type ThemeName } from "../os-config";
 
 const accents: Array<{ id: AccentName; label: string; className: string }> = [
   { id: "cranberry", label: "Cranberry", className: "bg-primary" },
   { id: "evergreen", label: "Evergreen", className: "bg-chart-4" },
   { id: "gold", label: "Solstice gold", className: "bg-chart-3" },
+];
+
+const themes: Array<{ id: ThemeName; label: string; detail: string }> = [
+  { id: "classic", label: "Classic", detail: "DEKA original" },
+  { id: "vaporwave", label: "Vaporwave", detail: "Neon purple + pink" },
+  { id: "terminal", label: "Terminal", detail: "Green phosphor" },
+  { id: "horror", label: "Horror", detail: "Blood-red night" },
+  { id: "pixel", label: "Pixel", detail: "Retro arcade" },
 ];
 
 const wallpapers: Array<{ id: WallpaperName; label: string }> = [
@@ -55,6 +63,12 @@ export function SettingsApp({ preferences, onChange }: { preferences: DekaPrefer
               </button>
             ))}
           </div>
+        </section>
+
+        <section className="settings-section">
+          <div className="settings-heading"><Sparkles className="h-4 w-4" /> Theme collection</div>
+          <p className="mt-2 text-xs text-muted-foreground">Choose a complete look. Your choice is saved on this device.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">{themes.map(theme => <button type="button" key={theme.id} onClick={() => onChange({ ...preferences, theme: theme.id })} className={"rounded-xl border p-3 text-left " + (preferences.theme === theme.id ? "border-primary bg-primary/10" : "bg-secondary/40 hover:bg-secondary")}><span className={"mb-2 block h-8 rounded-md theme-swatch theme-swatch-" + theme.id} /><span className="block text-xs font-semibold text-foreground">{theme.label}</span><span className="mt-1 block text-[10px] text-muted-foreground">{theme.detail}</span></button>)}</div>
         </section>
 
         <section className="settings-section">
