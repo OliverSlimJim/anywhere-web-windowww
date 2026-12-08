@@ -315,7 +315,7 @@ export function DekaOS() {
   };
 
   return (
-    <div className={`deka-os wallpaper-${preferences.wallpaper}`}>
+    <div className={`deka-os wallpaper-${preferences.wallpaper} theme-${preferences.theme}`}>
       <div className="deka-wallpaper" aria-hidden="true" />
       {preferences.snow && <AmbientSnow />}
 
