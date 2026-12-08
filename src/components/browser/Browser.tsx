@@ -439,7 +439,7 @@ function BrowserTab({
     if (isChallenge) {
       setSiteIssue("This site is asking for browser or human verification. The proxy preview cannot complete every verification flow.");
     } else if (/did you forget to add the page to the router/.test(pageText)) {
-      setSiteIssue("A router-generated 404 appeared inside the preview. The site you're opening may have a missing route, or the running DEKA preview may not have picked up its proxy route yet. This is a page-routing error, not a terminal crash.");
+      setSiteIssue("This router-generated 404 is appearing inside the page DEKA loaded. DEKA's own 404 page uses different wording, so this is more likely the website's response than a missing DEKA route. kahoot.si is not the official Kahoot! domain; avoid entering passwords or personal information there. Try the official Kahoot! site instead.");
     } else if (/\b404\b|page not found|not found|access denied|\b403 forbidden\b|unable to connect|this site can.t be reached/.test(pageText)) {
       setSiteIssue("The page reports an access or not-found error. This may be the site's response rather than a browser crash.");    } else {
       setSiteIssue("");
