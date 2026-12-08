@@ -15,7 +15,12 @@ export type DekaCloudData = {
 type StoredSession = SupabaseSession & { username: string };
 
 const SESSION_KEY = "deka-cloud-session-v1";
-const env = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env;
+const env = (import.meta as ImportMeta & {
+  env?: {
+    VITE_SUPABASE_URL?: string;
+    VITE_SUPABASE_ANON_KEY?: string;
+  };
+}).env;
 const SUPABASE_URL = env?.VITE_SUPABASE_URL?.replace(/\/$/, "") ?? "";
 const SUPABASE_KEY = env?.VITE_SUPABASE_ANON_KEY ?? "";
 
