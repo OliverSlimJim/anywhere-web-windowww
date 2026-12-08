@@ -52,6 +52,8 @@ const APPS: AppDefinition[] = [
   { id: "settings", name: "Settings", description: "Color, wallpaper, and motion", icon: Settings },
 ];
 
+const DESKTOP_STATUSES = ["I'm sowrry teach teach", "Suddap", "IM TUNG TUNG SAHERE"] as const;
+
 const INITIAL_WINDOWS: Record<AppId, DesktopWindow> = {
   browser: { id: "browser", x: 180, y: 44, width: 960, height: 640, z: 20, open: false, minimized: false, maximized: false },
   notes: { id: "notes", x: 230, y: 70, width: 720, height: 540, z: 10, open: false, minimized: false, maximized: false },
@@ -132,6 +134,7 @@ export function DekaOS() {
   const [booting, setBooting] = useState(true);
   const [launcherQuery, setLauncherQuery] = useState("");
   const [time, setTime] = useState<Date | null>(null);
+  const [statusIndex, setStatusIndex] = useState(0);
   const [online, setOnline] = useState(true);
   const zRef = useRef(21);
 
@@ -170,6 +173,13 @@ export function DekaOS() {
       window.removeEventListener("online", updateOnline);
       window.removeEventListener("offline", updateOnline);
     };
+  }, []);
+
+  useEffect(() => {
+    const statusTimer = window.setInterval(() => {
+      setStatusIndex((current) => (current + 1) % DESKTOP_STATUSES.length);
+    }, 4500);
+    return () => window.clearInterval(statusTimer);
   }, []);
 
   useEffect(() => {
@@ -269,6 +279,13 @@ export function DekaOS() {
           ))}
         </div>
         <DesktopSummary time={time} userName={preferences.userName} />
+        <aside className="deka-status-widget" aria-label="Desktop status message" aria-live="polite">
+          <span className="deka-status-dot" aria-hidden="true" />
+          <div className="deka-status-copy">
+            <span className="deka-status-label">IMPORTANT STATUS</span>
+            <span className="deka-status-message" key={statusIndex}>{DESKTOP_STATUSES[statusIndex]}</span>
+          </div>
+        </aside>
 
         {APPS.map((app) => {
           const windowState = windows[app.id];
