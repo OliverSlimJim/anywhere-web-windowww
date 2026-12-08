@@ -192,6 +192,7 @@ export function DekaOS() {
   const [petMood, setPetMood] = useState("hi");
   const [achievementOpen, setAchievementOpen] = useState(false);
   const [unlocked, setUnlocked] = useState<string[]>([]);
+  const [achievementsReady, setAchievementsReady] = useState(false);
   const zRef = useRef(21);
 
   useEffect(() => {
@@ -204,6 +205,7 @@ export function DekaOS() {
     }
     setPreferencesReady(true);
     try { setUnlocked(JSON.parse(localStorage.getItem("deka-achievements-v1") || "[]")); } catch { setUnlocked([]); }
+    setAchievementsReady(true);
     setTime(new Date());
     setOnline(navigator.onLine);
 
@@ -244,7 +246,7 @@ export function DekaOS() {
     return () => window.clearInterval(timer);
   }, [chaosMode]);
 
-  useEffect(() => { try { localStorage.setItem("deka-achievements-v1", JSON.stringify(unlocked)); } catch { /* session-only fallback */ } }, [unlocked]);
+  useEffect(() => { if (!achievementsReady) return; try { localStorage.setItem("deka-achievements-v1", JSON.stringify(unlocked)); } catch { /* session-only fallback */ } }, [unlocked, achievementsReady]);
   const unlock = (id: string) => setUnlocked(current => current.includes(id) ? current : [...current, id]);
   const playUiSound = () => { if (!soundOn) return; try { const AudioContextType = window.AudioContext; const context = new AudioContextType(); const oscillator = context.createOscillator(); const gain = context.createGain(); oscillator.frequency.value = 660; gain.gain.value = 0.035; oscillator.connect(gain); gain.connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + 0.055); oscillator.onended = () => void context.close(); } catch { /* audio is optional */ } };
 
