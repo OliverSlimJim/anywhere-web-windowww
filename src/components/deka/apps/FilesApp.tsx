@@ -48,6 +48,8 @@ export function FilesApp() {
   const [textPreview, setTextPreview] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"recent" | "name" | "size">("recent");
   const inputRef = useRef<HTMLInputElement>(null);
 
   const refresh = async () => {
@@ -62,6 +64,7 @@ export function FilesApp() {
   }, []);
 
   const selected = files.find((file) => file.id === selectedId);
+  const visibleFiles = files.filter(file => file.name.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b) => sortBy === "name" ? a.name.localeCompare(b.name) : sortBy === "size" ? b.size-a.size : b.added-a.added);
 
   useEffect(() => {
     setPreviewUrl("");
@@ -121,13 +124,15 @@ export function FilesApp() {
             <Upload className="h-3.5 w-3.5" /> Add files
           </button>
         </div>
+        <div className="border-b p-2"><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search files…" aria-label="Search files" className="w-full rounded-md border bg-background px-2 py-1.5 text-xs text-foreground outline-none focus:border-primary" /><select aria-label="Sort files" value={sortBy} onChange={e => setSortBy(e.target.value as "recent" | "name" | "size")} className="mt-2 w-full rounded-md border bg-background px-2 py-1.5 text-xs text-foreground"><option value="recent">Newest first</option><option value="name">Name A–Z</option><option value="size">Largest first</option></select></div>
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
-          {files.map((file) => (
+          {visibleFiles.map((file) => (
             <button type="button" key={file.id} onClick={() => setSelectedId(file.id)} className={`mb-1 flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left ${selectedId === file.id ? "border-primary/40 bg-primary/10" : "border-transparent hover:bg-secondary"}`}>
               {file.type.startsWith("image/") ? <FileImage className="h-4 w-4 shrink-0 text-primary" /> : <FileText className="h-4 w-4 shrink-0 text-primary" />}
               <span className="min-w-0"><span className="block truncate text-xs font-medium text-foreground">{file.name}</span><span className="block text-[10px] text-muted-foreground">{formatSize(file.size)}</span></span>
             </button>
           ))}
+          {!loading && files.length > 0 && visibleFiles.length === 0 && <p className="px-3 py-6 text-center text-xs text-muted-foreground">No files match that search.</p>}
           {!loading && !files.length && <div className="px-3 py-8 text-center text-muted-foreground"><FolderOpen className="mx-auto mb-2 h-6 w-6" /><p className="text-xs">Your drive is empty.</p></div>}
         </div>
         <div className="flex items-center gap-2 border-t px-3 py-2 text-[10px] text-muted-foreground"><HardDrive className="h-3 w-3" /> {files.length} {files.length === 1 ? "item" : "items"} · this device</div>
