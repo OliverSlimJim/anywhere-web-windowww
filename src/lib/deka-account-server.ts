@@ -118,6 +118,11 @@ export const registerDekaAccountOnServer = createServerFn({ method: "POST" })
     });
     if (!profileResponse.ok) {
       const detail = await profileResponse.text().catch(() => "");
+      // Keep database diagnostics in server logs only; never send schema details to the browser.
+      console.error("[DEKA registration] profile insert failed", {
+        status: profileResponse.status,
+        detail: detail.slice(0, 500),
+      });
       await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
         method: "DELETE",
         headers: adminHeaders,
@@ -125,7 +130,7 @@ export const registerDekaAccountOnServer = createServerFn({ method: "POST" })
       if (profileResponse.status === 409 || /duplicate|unique/i.test(detail)) {
         throw new Error("That username is already taken. Try another one.");
       }
-      throw new Error("The account profile could not be saved. Check the deka_profiles table and try again.");
+      throw new Error("The account profile could not be saved. The site owner can check the server logs for the database error.");
     }
 
     return { session, username: data.username, data: {} };
