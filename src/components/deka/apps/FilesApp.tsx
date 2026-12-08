@@ -45,6 +45,7 @@ export function FilesApp() {
   const [files, setFiles] = useState<StoredFile[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
+  const [htmlGameUrl, setHtmlGameUrl] = useState("");
   const [textPreview, setTextPreview] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -64,6 +65,7 @@ export function FilesApp() {
   }, []);
 
   const selected = files.find((file) => file.id === selectedId);
+  const isHtmlGame = Boolean(selected && /\\.html?$/i.test(selected.name));
   const visibleFiles = files.filter(file => file.name.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b) => sortBy === "name" ? a.name.localeCompare(b.name) : sortBy === "size" ? b.size-a.size : b.added-a.added);
 
   useEffect(() => {
@@ -142,11 +144,12 @@ export function FilesApp() {
           <>
             <div className="flex items-center gap-3 border-b px-4 py-3">
               <div className="min-w-0 flex-1"><h3 className="truncate text-sm font-semibold text-foreground">{selected.name}</h3><p className="text-[11px] text-muted-foreground">{selected.type} · {formatSize(selected.size)}</p></div>
+              {isHtmlGame && <button type="button" className="rounded-md border px-2 py-1 text-xs text-foreground hover:bg-secondary" onClick={() => { if (htmlGameUrl) { URL.revokeObjectURL(htmlGameUrl); setHtmlGameUrl(""); } else if (selected) setHtmlGameUrl(URL.createObjectURL(selected.blob)); }}>{htmlGameUrl ? "Close game" : "Run HTML"}</button>}
               <button type="button" className="chrome-btn" onClick={download} aria-label="Download file"><Download className="h-4 w-4" /></button>
               <button type="button" className="chrome-btn" onClick={() => void remove()} aria-label="Delete file"><Trash2 className="h-4 w-4" /></button>
             </div>
             <div className="grid min-h-0 flex-1 place-items-center overflow-auto p-4">
-              {previewUrl ? <img src={previewUrl} alt={selected.name} className="max-h-full max-w-full rounded-lg object-contain" /> : textPreview ? <pre className="h-full w-full whitespace-pre-wrap break-words rounded-lg border bg-card p-4 font-mono text-xs leading-5 text-foreground">{textPreview}</pre> : <div className="text-center text-muted-foreground"><File className="mx-auto mb-3 h-10 w-10" /><p className="text-sm">No preview for this file type.</p><p className="mt-1 text-xs">Download it to open it in another app.</p></div>}
+              {htmlGameUrl ? <iframe title={"Local game: " + selected.name} src={htmlGameUrl} sandbox="allow-scripts allow-forms" className="h-full min-h-[260px] w-full rounded-lg border bg-white" /> : previewUrl ? <img src={previewUrl} alt={selected.name} className="max-h-full max-w-full rounded-lg object-contain" /> : textPreview ? <pre className="h-full w-full whitespace-pre-wrap break-words rounded-lg border bg-card p-4 font-mono text-xs leading-5 text-foreground">{textPreview}</pre> : <div className="text-center text-muted-foreground"><File className="mx-auto mb-3 h-10 w-10" /><p className="text-sm">No preview for this file type.</p><p className="mt-1 text-xs">Download it to open it in another app.</p></div>}
             </div>
           </>
         ) : (
