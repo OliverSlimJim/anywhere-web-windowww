@@ -136,7 +136,7 @@ export async function restoreDekaAccount(): Promise<{ username: string; data: De
 }
 
 export async function registerDekaAccount(username: string, password: string): Promise<{ username: string; data: DekaCloudData }> {
-  const key = validateCredentials(username, password);
+  validateCredentials(username, password);
   const displayName = username.trim();
   const result = await registerDekaAccountOnServer({
     data: { username: displayName, password },
