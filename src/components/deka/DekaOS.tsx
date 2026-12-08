@@ -4,6 +4,7 @@ import {
   Bell,
   Calculator,
   CalendarDays,
+  ChevronLeft,
   ChevronRight,
   Code2,
   Images,
@@ -287,6 +288,8 @@ export function DekaOS() {
   const [booting, setBooting] = useState(true);
   const [launcherQuery, setLauncherQuery] = useState("");
   const [pinnedApps, setPinnedApps] = useState<AppId[]>(["browser", "files", "notes"]);
+  const [desktopPage, setDesktopPage] = useState(0);
+  const [desktopAppsPerPage, setDesktopAppsPerPage] = useState(9);
   const [time, setTime] = useState<Date | null>(null);
   const [statusIndex, setStatusIndex] = useState(0);
   const [online, setOnline] = useState(true);
@@ -303,6 +306,17 @@ export function DekaOS() {
   const [achievementOpen, setAchievementOpen] = useState(false);
   const [unlocked, setUnlocked] = useState<string[]>([]);
   const [achievementsReady, setAchievementsReady] = useState(false);
+
+  useEffect(() => {
+    const updateDesktopPageSize = () => {
+      setDesktopAppsPerPage(window.innerWidth <= 760 ? 6 : 9);
+      setDesktopPage(0);
+    };
+    updateDesktopPageSize();
+    window.addEventListener("resize", updateDesktopPageSize);
+    return () => window.removeEventListener("resize", updateDesktopPageSize);
+  }, []);
+
   const zRef = useRef(21);
 
   useEffect(() => {
@@ -489,6 +503,9 @@ export function DekaOS() {
     return query ? APPS.filter((app) => `${app.name} ${app.description}`.toLowerCase().includes(query)) : APPS;
   }, [launcherQuery]);
 
+  const desktopPageCount = Math.max(1, Math.ceil(APPS.length / desktopAppsPerPage));
+  const visibleDesktopApps = APPS.slice(desktopPage * desktopAppsPerPage, (desktopPage + 1) * desktopAppsPerPage);
+
   const togglePinnedApp = (id: AppId) => setPinnedApps(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
 
   const renderApp = (id: AppId) => {
@@ -580,13 +597,23 @@ export function DekaOS() {
       </header>
 
       <section className="deka-desktop" aria-label="DEKA OS desktop">
-        <div className="desktop-icons">
-          {APPS.map((app) => (
+        <div className="desktop-icons" aria-label={`Desktop apps, page ${desktopPage + 1} of ${desktopPageCount}`}>
+          {visibleDesktopApps.map((app) => (
             <button type="button" key={app.id} className="desktop-icon" onClick={() => openApp(app.id)}>
               <span className="desktop-icon-art"><app.icon className="h-5 w-5" /></span>
               <span>{app.name}</span>
             </button>
           ))}
+          {desktopPageCount > 1 && (
+            <nav className="desktop-page-controls" aria-label="Desktop icon pages">
+              <button type="button" className="desktop-page-arrow" onClick={() => setDesktopPage(page => Math.max(0, page - 1))} disabled={desktopPage === 0} aria-label="Previous desktop page" title="Previous page"><ChevronLeft className="h-3.5 w-3.5" /></button>
+              <span className="desktop-page-label">Page {desktopPage + 1} / {desktopPageCount}</span>
+              {Array.from({ length: desktopPageCount }, (_, index) => (
+                <button type="button" key={index} className={`desktop-page-dot ${index === desktopPage ? "desktop-page-dot-active" : ""}`} onClick={() => setDesktopPage(index)} aria-label={`Go to desktop page ${index + 1}`} aria-current={index === desktopPage ? "page" : undefined} />
+              ))}
+              <button type="button" className="desktop-page-arrow" onClick={() => setDesktopPage(page => Math.min(desktopPageCount - 1, page + 1))} disabled={desktopPage >= desktopPageCount - 1} aria-label="Next desktop page" title="Next page"><ChevronRight className="h-3.5 w-3.5" /></button>
+            </nav>
+          )}
         </div>
         <DesktopSummary time={time} userName={sessionUsername} statusIndex={statusIndex} />
         <button type="button" className="deka-pet" onClick={() => { setPetMood(m => m === "hi" ? "nom" : m === "nom" ? "zoom" : "hi"); setPetVisits(count => { if (count >= 1) unlock("pet-regular"); return count + 1; }); unlock("pet-friend"); playUiSound(); }} aria-label="Pet the desktop creature" title="Click your desktop pet"><span className="deka-pet-face">{petMood === "nom" ? "◕ᴗ◕" : petMood === "zoom" ? "≧▽≦" : "•ᴗ•"}</span><span className="deka-pet-caption">{petMood === "nom" ? "nom nom" : petMood === "zoom" ? "ZOOM" : "hi :)"}</span></button>
