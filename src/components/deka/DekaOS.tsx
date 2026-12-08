@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AppWindow,
+  Bell,
   Calculator,
   CalendarDays,
   ChevronRight,
@@ -291,6 +292,9 @@ export function DekaOS() {
   const [soundOn, setSoundOn] = useState(false);
   const [chaosMessage, setChaosMessage] = useState("");
   const [notification, setNotification] = useState<{ title: string; message: string; kind: "achievement" | "random"; rarity?: string } | null>(null);
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const [notificationHistory, setNotificationHistory] = useState<Array<{ id: string; title: string; message: string; kind: "achievement" | "random"; rarity?: string; at: number }>>([]);
+  const lastHistoryNotification = useRef<typeof notification>(null);
   const [petVisits, setPetVisits] = useState(0);
   const [openedApps, setOpenedApps] = useState<string[]>([]);
   const [petMood, setPetMood] = useState("hi");
@@ -364,6 +368,12 @@ export function DekaOS() {
     }, 52000);
     return () => window.clearInterval(timer);
   }, [preferencesReady, locked, booting]);
+
+  useEffect(() => {
+    if (!notification || lastHistoryNotification.current === notification) return;
+    lastHistoryNotification.current = notification;
+    setNotificationHistory(current => [{ ...notification, id: crypto.randomUUID(), at: Date.now() }, ...current].slice(0, 30));
+  }, [notification]);
 
   useEffect(() => {
     if (!notification) return;
@@ -560,7 +570,8 @@ export function DekaOS() {
         <div className="ml-auto flex items-center gap-3">
           <span className="hidden items-center gap-1.5 text-[10px] text-muted-foreground sm:flex">{online ? <Wifi className="h-3 w-3 text-chart-4" /> : <WifiOff className="h-3 w-3 text-destructive" />}{online ? "Online" : "Offline"}</span>
           <span className="font-mono text-[11px] text-foreground">{time ? time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "--:--"}</span>
-          <button type="button" className="topbar-icon" onClick={() => { setQuickOpen((open) => !open); setStartOpen(false); }} aria-label="Open quick settings" aria-expanded={quickOpen}><SlidersHorizontal className="h-3.5 w-3.5" /></button>
+          <button type="button" className="topbar-icon" onClick={() => { setNotificationOpen(open => !open); setQuickOpen(false); setStartOpen(false); }} aria-label="Open notification center" aria-expanded={notificationOpen}><Bell className="h-3.5 w-3.5" />{notificationHistory.length > 0 && <span className="notification-count">{notificationHistory.length > 9 ? "9+" : notificationHistory.length}</span>}</button>
+          <button type="button" className="topbar-icon" onClick={() => { setQuickOpen((open) => !open); setStartOpen(false); setNotificationOpen(false); }} aria-label="Open quick settings" aria-expanded={quickOpen}><SlidersHorizontal className="h-3.5 w-3.5" /></button>
         </div>
       </header>
 
@@ -599,7 +610,7 @@ export function DekaOS() {
         })}
       </section>
 
-      {(startOpen || quickOpen) && <button type="button" className="deka-menu-backdrop" aria-label="Close menu" onClick={() => { setStartOpen(false); setQuickOpen(false); }} />}
+      {(startOpen || quickOpen || notificationOpen) && <button type="button" className="deka-menu-backdrop" aria-label="Close menu" onClick={() => { setStartOpen(false); setQuickOpen(false); setNotificationOpen(false); }} />}
 
       {startOpen && (
         <section className="deka-start-menu" aria-label="DEKA app launcher">
@@ -626,6 +637,16 @@ export function DekaOS() {
         </section>
       )}
 
+      {notificationOpen && (
+        <section className="deka-notification-panel" aria-label="Notification center">
+          <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold text-foreground">Notification Center</h2><p className="mt-1 text-[10px] text-muted-foreground">Recent DEKA alerts stay here until cleared.</p></div><button type="button" onClick={() => setNotificationHistory([])} className="rounded-lg border px-2 py-1.5 text-[10px] text-muted-foreground hover:bg-secondary" disabled={!notificationHistory.length}>Clear all</button></div>
+          <div className="mt-3 max-h-[55dvh] space-y-2 overflow-y-auto">
+            {notificationHistory.map(item => <article key={item.id} className="rounded-xl border bg-card p-3"><div className="flex items-start gap-2"><span className="mt-0.5 text-primary">{item.kind === "achievement" ? "🏆" : "✦"}</span><div className="min-w-0 flex-1"><p className="text-xs font-semibold text-foreground">{item.title}</p><p className="mt-1 text-[11px] leading-4 text-muted-foreground">{item.message}</p><p className="mt-2 text-[9px] text-muted-foreground">{new Date(item.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p></div></div></article>)}
+            {!notificationHistory.length && <div className="rounded-xl border border-dashed p-7 text-center"><Bell className="mx-auto mb-2 h-6 w-6 text-muted-foreground" /><p className="text-xs text-muted-foreground">You're all caught up.</p></div>}
+          </div>
+        </section>
+      )}
+
       {quickOpen && (
         <section className="deka-quick-panel" aria-label="Quick settings">
           <div className="flex items-center gap-2"><SlidersHorizontal className="h-4 w-4 text-primary" /><h2 className="text-sm font-semibold text-foreground">Quick settings</h2></div>
@@ -635,6 +656,8 @@ export function DekaOS() {
             <button type="button" className={"quick-setting " + (chaosMode ? "quick-setting-on" : "")} onClick={() => { setChaosMode(v => !v); if (!chaosMode) setUnlocked(current => current.includes("chaos-on") ? current : [...current,"chaos-on"]); }}><Sparkles className="h-4 w-4" /><span>Chaos</span><span className="text-[9px] opacity-70">{chaosMode ? "On" : "Off"}</span></button>
             <button type="button" className={"quick-setting " + (soundOn ? "quick-setting-on" : "")} onClick={() => { setSoundOn(v => !v); if (!soundOn) window.setTimeout(() => { try { const AudioContextType = window.AudioContext; const context = new AudioContextType(); const oscillator = context.createOscillator(); const gain = context.createGain(); oscillator.frequency.value = 660; gain.gain.value = 0.035; oscillator.connect(gain); gain.connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + 0.055); oscillator.onended = () => void context.close(); } catch { /* audio optional */ } }, 0); }}><Music className="h-4 w-4" /><span>Sounds</span><span className="text-[9px] opacity-70">{soundOn ? "On" : "Off"}</span></button>
             <button type="button" className="quick-setting" onClick={() => setAchievementOpen(v => !v)}><Trophy className="h-4 w-4" /><span>Badges</span><span className="text-[9px] opacity-70">{unlocked.length}</span></button>
+            <button type="button" className="quick-setting" onClick={() => openApp("theme-workshop")}><Palette className="h-4 w-4" /><span>Themes</span><span className="text-[9px] opacity-70">Edit</span></button>
+            <button type="button" className="quick-setting" onClick={() => openApp("system-monitor")}><Activity className="h-4 w-4" /><span>Monitor</span><span className="text-[9px] opacity-70">View</span></button>
           </div>
           <div className="mt-3 rounded-xl border bg-secondary/50 p-3"><div className="flex items-center gap-2 text-xs text-foreground">{online ? <Wifi className="h-3.5 w-3.5 text-chart-4" /> : <WifiOff className="h-3.5 w-3.5 text-destructive" />}{online ? "Network available" : "You’re offline"}</div><p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">Notes, Files, Calculator, and Terminal still work offline.</p></div>
           <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" onClick={() => { setLocked(true); setUnlockPassword(""); setUnlockError(""); setQuickOpen(false); }} className="flex items-center justify-between rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><span className="flex items-center gap-2"><LockKeyhole className="h-3.5 w-3.5" /> Lock</span><ChevronRight className="h-3.5 w-3.5" /></button><button type="button" onClick={() => { logoutDekaAccount(); setSessionUsername(""); setIsGuest(false); setAccountIsCloud(false); setSessionPassword(""); setPreferences(DEFAULT_PREFERENCES); setUnlocked([]); setCloudReady(false); setLocked(false); setQuickOpen(false); setWindows(INITIAL_WINDOWS); }} className="flex items-center justify-between rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><span className="flex items-center gap-2"><Power className="h-3.5 w-3.5" /> Sign out</span></button></div>
