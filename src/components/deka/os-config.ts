@@ -13,7 +13,7 @@ export type DekaPreferences = {
 };
 
 export const DEFAULT_PREFERENCES: DekaPreferences = {
-  userName: "Maxwell",
+  userName: "User",
   accent: "cranberry",
   wallpaper: "aurora",
   theme: "classic",
