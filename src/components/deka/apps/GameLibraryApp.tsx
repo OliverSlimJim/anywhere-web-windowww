@@ -7,7 +7,9 @@ export function GameLibraryApp() {
   const [games, setGames] = useState<LocalGame[]>([]);
   const [activeId, setActiveId] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => () => games.forEach(game => URL.revokeObjectURL(game.url)), [games]);
+  const gamesRef = useRef(games);
+  gamesRef.current = games;
+  useEffect(() => () => gamesRef.current.forEach(game => URL.revokeObjectURL(game.url)), []);
   const addGames = (list: FileList | null) => {
     if (!list?.length) return;
     const next = Array.from(list).filter(file => /\.html?$/i.test(file.name)).map(file => ({ id: crypto.randomUUID(), name: file.name, url: URL.createObjectURL(file) }));
