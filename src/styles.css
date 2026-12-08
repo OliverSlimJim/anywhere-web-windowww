@@ -503,10 +503,8 @@
 .deka-status-widget {
   position: absolute;
   z-index: 2;
-  top: 24px;
-  right: 24px;
-  left: auto;
-  bottom: auto;
+  left: 24px;
+  bottom: 100px;
   display: flex;
   align-items: flex-start;
   gap: 11px;
@@ -549,17 +547,15 @@
 }
 @media (max-width: 760px) {
   .deka-status-widget {
-    top: 68px;
-    right: 10px;
-    left: auto;
-    bottom: auto;
+    left: 10px;
+    bottom: 76px;
     width: min(220px, calc(100% - 20px));
     padding: 10px 12px;
   }
   .deka-status-message { font-size: 12px; }
 }
 @media (max-width: 420px) {
-  .deka-status-widget { top: 66px; width: min(190px, calc(100% - 20px)); }
+  .deka-status-widget { bottom: 72px; width: min(190px, calc(100% - 20px)); }
   .deka-status-label { font-size: 8px; }
 }
 
