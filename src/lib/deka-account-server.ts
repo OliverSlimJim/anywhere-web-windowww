@@ -51,7 +51,7 @@ export const registerDekaAccountOnServer = createServerFn({ method: "POST" })
     // Read secrets per request; edge runtimes inject environment values at runtime.
     const url = (process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? "").replace(/\/$/, "");
     const publicKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.VITE_SUPABASE_ANON_KEY ?? "";
-    const adminKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+    const adminKey = process.env.DEKA_SERVICE_ROLE_KEY ?? "";
     if (!url || !publicKey || !adminKey) {
       throw new Error("Cloud account setup is incomplete. The site owner must configure the server-side Supabase URL, publishable key, and service-role secret.");
     }
