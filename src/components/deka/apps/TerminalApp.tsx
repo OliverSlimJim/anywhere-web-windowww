@@ -3,7 +3,7 @@ import { ChevronRight, TerminalSquare } from "lucide-react";
 
 import type { AppId } from "../os-config";
 
-const APP_IDS: AppId[] = ["browser", "notes", "files", "terminal", "calculator", "settings"];
+const APP_IDS: AppId[] = ["browser", "notes", "files", "terminal", "calculator", "settings", "arcade", "music"];
 
 type Line = { id: number; text: string; kind?: "muted" | "accent" | "error" };
 
@@ -39,7 +39,7 @@ export function TerminalApp({ userName, onOpenApp }: { userName: string; onOpenA
 
     switch (name.toLowerCase()) {
       case "help":
-        print("help · about · apps · open <app> · echo <text> · date · whoami · neofetch · clear");
+        print("help · about · apps · open <app> · echo <text> · date · whoami · neofetch · fortune · matrix · clear");
         break;
       case "about":
         print("DEKA OS is a playful web desktop. Deka Browser is its window to the wider web.", "accent");
@@ -72,6 +72,17 @@ export function TerminalApp({ userName, onOpenApp }: { userName: string; onOpenA
         print("        ◆        Shell: deka-sh");
         print("                 Apps: 6 installed");
         print("                 Storage: this browser only", "muted");
+        break;
+      case "fortune": {
+        const fortunes = ["The bug is probably a feature wearing a disguise.", "Your next click has great potential.", "The desktop goblin believes in you.", "404: prophecy not found.", "Today is a good day to save your work."];
+        print(fortunes[Math.floor(Math.random() * fortunes.length)], "accent");
+        break;
+      }
+      case "matrix":
+        print("01000100 01000101 01001011 01000001", "accent");
+        print("  /\\_/\\   code rains softly   /\\_/\\", "accent");
+        print("  ( o.o )   welcome to the void", "accent");
+        print("   > ^ <", "accent");
         break;
       case "clear":
         setLines([]);
