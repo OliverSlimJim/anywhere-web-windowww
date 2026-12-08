@@ -17,7 +17,8 @@ const welcomeNote = (): Note => ({
   updated: Date.now(),
 });
 
-export function NotesApp() {
+export function NotesApp({ storageScope = "regular" }: { storageScope?: "guest" | "regular" }) {
+  const storageKey = storageScope === "guest" ? "deka-os-notes-guest-v1" : NOTES_KEY;
   const [notes, setNotes] = useState<Note[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [ready, setReady] = useState(false);
@@ -26,7 +27,7 @@ export function NotesApp() {
 
   useEffect(() => {
     try {
-      const stored = JSON.parse(localStorage.getItem(NOTES_KEY) || "[]") as Note[];
+      const stored = JSON.parse(localStorage.getItem(storageKey) || "[]") as Note[];
       const initial = Array.isArray(stored) && stored.length ? stored : [welcomeNote()];
       setNotes(initial);
       setSelectedId(initial[0]?.id ?? "");
@@ -36,18 +37,18 @@ export function NotesApp() {
       setSelectedId(initial.id);
     }
     setReady(true);
-  }, []);
+  }, [storageKey]);
 
   useEffect(() => {
     if (!ready) return;
-    localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+    localStorage.setItem(storageKey, JSON.stringify(notes));
     setSaved(true);
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => setSaved(false), 1200);
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
-  }, [notes, ready]);
+  }, [notes, ready, storageKey]);
 
   const selected = notes.find((note) => note.id === selectedId) ?? notes[0];
 
