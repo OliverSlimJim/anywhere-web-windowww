@@ -582,3 +582,19 @@
 .theme-swatch-pixel{background:linear-gradient(135deg,#18203e,#4e5acb,#e9dd6b)}
 @media(max-width:760px){.deka-pet{left:auto;right:12px;bottom:78px;transform:none;padding:7px 9px}.deka-pet:hover{transform:translateY(-2px)}.deka-pet-caption{display:none}.deka-achievement-button{right:12px;bottom:16px}.deka-achievement-panel{right:12px;bottom:54px}}
 @media(prefers-reduced-motion:reduce){.deka-pet,.deka-chaos-toast{animation:none;transition:none}}
+
+
+/* Session-only DEKA login: credentials are held in React state, never persisted. */
+.deka-login-screen{position:relative;isolation:isolate;display:grid;min-height:100dvh;place-items:center;overflow:hidden;background:var(--background);color:var(--foreground);padding:24px}
+.deka-login-screen>.deka-wallpaper{position:absolute;inset:0;z-index:-1;opacity:.85}
+.deka-login-card{position:relative;display:flex;width:min(100%,390px);flex-direction:column;gap:14px;border:1px solid color-mix(in oklab,var(--border) 75%,transparent);border-radius:24px;background:color-mix(in oklab,var(--card) 90%,transparent);padding:30px;box-shadow:0 24px 80px #0007;backdrop-filter:blur(22px)}
+.deka-login-mark{display:grid;width:52px;height:52px;place-items:center;border:1px solid color-mix(in oklab,var(--primary) 45%,transparent);border-radius:16px;background:color-mix(in oklab,var(--primary) 15%,transparent);color:var(--primary);font-family:var(--font-display);font-size:27px;font-weight:800}
+.deka-login-field{display:flex;flex-direction:column;gap:7px;color:var(--foreground);font-size:12px;font-weight:600}
+.deka-login-field input{width:100%;border:1px solid var(--border);border-radius:10px;background:var(--background);padding:11px 12px;color:var(--foreground);font-size:13px;outline:none}
+.deka-login-field input:focus{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in oklab,var(--primary) 18%,transparent)}
+.deka-login-field input::placeholder{color:var(--muted-foreground);font-weight:400}
+.deka-login-submit{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid color-mix(in oklab,var(--primary) 70%,transparent);border-radius:11px;background:var(--primary);padding:11px 14px;color:var(--primary-foreground);font-size:13px;font-weight:700;transition:filter .15s}
+.deka-login-submit:hover{filter:brightness(1.08)}
+.deka-login-submit:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
+@media(max-width:480px){.deka-login-screen{padding:16px}.deka-login-card{padding:23px 20px;border-radius:20px}}
+@media(prefers-reduced-motion:reduce){.deka-login-submit{transition:none}}
