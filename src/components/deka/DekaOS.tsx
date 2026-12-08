@@ -188,6 +188,13 @@ export function DekaOS() {
   const [activeApp, setActiveApp] = useState<AppId>("browser");
   const [preferences, setPreferences] = useState<DekaPreferences>(DEFAULT_PREFERENCES);
   const [preferencesReady, setPreferencesReady] = useState(false);
+  const [sessionUsername, setSessionUsername] = useState("");
+  const [sessionPassword, setSessionPassword] = useState("");
+  const [loginUsername, setLoginUsername] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [unlockPassword, setUnlockPassword] = useState("");
+  const [unlockError, setUnlockError] = useState("");
   const [startOpen, setStartOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [locked, setLocked] = useState(false);
@@ -207,7 +214,7 @@ export function DekaOS() {
 
   useEffect(() => {
     try {
-      setPreferences(normalizePreferences(JSON.parse(localStorage.getItem(PREFERENCES_KEY) || "null")));
+      setPreferences({ ...normalizePreferences(JSON.parse(localStorage.getItem(PREFERENCES_KEY) || "null")), userName: DEFAULT_PREFERENCES.userName });
       if (sessionStorage.getItem("deka-os-booted")) setBooting(false);
       else sessionStorage.setItem("deka-os-booted", "1");
     } catch {
@@ -263,7 +270,7 @@ export function DekaOS() {
   useEffect(() => {
     if (!preferencesReady) return;
     try {
-      localStorage.setItem(PREFERENCES_KEY, JSON.stringify(preferences));
+      localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ ...preferences, userName: DEFAULT_PREFERENCES.userName }));
     } catch {
       // The current session still reflects the selected appearance.
     }
@@ -324,13 +331,41 @@ export function DekaOS() {
       case "browser": return <Browser />;
       case "notes": return <NotesApp />;
       case "files": return <FilesApp />;
-      case "terminal": return <TerminalApp userName={preferences.userName} onOpenApp={openApp} />;
+      case "terminal": return <TerminalApp userName={sessionUsername} onOpenApp={openApp} />;
       case "calculator": return <CalculatorApp />;
       case "settings": return <SettingsApp preferences={preferences} onChange={setPreferences} />;
       case "arcade": return <ArcadeApp />;
       case "music": return <MusicApp />;
     }
   };
+
+  if (!preferencesReady) return <div className="deka-login-screen"><div className="deka-login-card"><span className="deka-login-mark">D</span><p className="text-sm text-muted-foreground">Starting DEKA OS…</p></div></div>;
+
+  if (!sessionUsername) return (
+    <main className={`deka-login-screen wallpaper-${preferences.wallpaper} theme-${preferences.theme}`}>
+      <div className="deka-wallpaper" aria-hidden="true" />
+      <form className="deka-login-card" onSubmit={event => {
+        event.preventDefault();
+        const username = loginUsername.trim().slice(0, 24);
+        if (!username || !loginPassword) { setLoginError("Enter a username and password to start your session."); return; }
+        setSessionUsername(username);
+        setSessionPassword(loginPassword);
+        setLoginUsername("");
+        setLoginPassword("");
+        setLoginError("");
+      }}>
+        <span className="deka-login-mark">D</span>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">Personal desktop</p>
+        <h1 className="font-display text-2xl font-semibold text-foreground">Welcome to DEKA OS</h1>
+        <p className="text-xs leading-5 text-muted-foreground">Enter a username and password to start a temporary session. No email or account is needed.</p>
+        <label className="deka-login-field"><span>Username</span><input autoComplete="off" maxLength={24} value={loginUsername} onChange={event => setLoginUsername(event.target.value)} placeholder="Choose a username" required /></label>
+        <label className="deka-login-field"><span>Password</span><input autoComplete="new-password" type="password" value={loginPassword} onChange={event => setLoginPassword(event.target.value)} placeholder="Session password" required /></label>
+        {loginError && <p role="alert" className="text-xs text-destructive">{loginError}</p>}
+        <button type="submit" className="deka-login-submit">Start session <ChevronRight className="h-4 w-4" /></button>
+        <p className="text-[10px] leading-4 text-muted-foreground">Your username and password stay in memory while this page is open. They are not saved or sent anywhere. This is a local screen lock, not secure account authentication.</p>
+      </form>
+    </main>
+  );
 
   return (
     <div className={`deka-os wallpaper-${preferences.wallpaper} theme-${preferences.theme}`}>
@@ -359,7 +394,7 @@ export function DekaOS() {
             </button>
           ))}
         </div>
-        <DesktopSummary time={time} userName={preferences.userName} />
+        <DesktopSummary time={time} userName={sessionUsername} />
         <button type="button" className="deka-pet" onClick={() => { setPetMood(m => m === "hi" ? "nom" : m === "nom" ? "zoom" : "hi"); unlock("pet-friend"); playUiSound(); }} aria-label="Pet the desktop creature" title="Click your desktop pet"><span className="deka-pet-face">{petMood === "nom" ? "◕ᴗ◕" : petMood === "zoom" ? "≧▽≦" : "•ᴗ•"}</span><span className="deka-pet-caption">{petMood === "nom" ? "nom nom" : petMood === "zoom" ? "ZOOM" : "hi :)"}</span></button>
         <button type="button" className="deka-achievement-button" onClick={() => setAchievementOpen(v => !v)} aria-label="View achievements"><Trophy className="h-3.5 w-3.5" /> {unlocked.length} badges</button>
         {chaosMessage && chaosMode && <aside className="deka-chaos-toast" role="status"><span>{chaosMessage}</span><button type="button" onClick={() => setChaosMessage("")} aria-label="Dismiss notification"><X className="h-3 w-3" /></button></aside>}
@@ -397,8 +432,8 @@ export function DekaOS() {
       {startOpen && (
         <section className="deka-start-menu" aria-label="DEKA app launcher">
           <div className="mb-4 flex items-center gap-3">
-            <div className="deka-avatar">{preferences.userName.charAt(0).toUpperCase() || "D"}</div>
-            <div><p className="text-sm font-semibold text-foreground">{preferences.userName}</p><p className="text-[10px] text-muted-foreground">Local DEKA session</p></div>
+            <div className="deka-avatar">{sessionUsername.charAt(0).toUpperCase() || "D"}</div>
+            <div><p className="text-sm font-semibold text-foreground">{sessionUsername}</p><p className="text-[10px] text-muted-foreground">Temporary session · not saved</p></div>
             <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-2 py-1 font-mono text-[9px] text-primary">OS 1.0</span>
           </div>
           <label className="launcher-search"><Search className="h-4 w-4 text-muted-foreground" /><input autoFocus value={launcherQuery} onChange={(event) => setLauncherQuery(event.target.value)} placeholder="Find an app…" aria-label="Find an app" className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground" /></label>
@@ -414,7 +449,7 @@ export function DekaOS() {
           {!filteredApps.length && <p className="py-8 text-center text-xs text-muted-foreground">No apps match “{launcherQuery}”.</p>}
           <div className="mt-4 flex items-center justify-between border-t pt-3">
             <span className="text-[10px] text-muted-foreground">Made for exploring</span>
-            <button type="button" onClick={() => { setLocked(true); setStartOpen(false); }} className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><Power className="h-3.5 w-3.5" /> Lock</button>
+            <div className="flex items-center gap-1"><button type="button" onClick={() => { setLocked(true); setUnlockPassword(""); setUnlockError(""); setStartOpen(false); }} className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><LockKeyhole className="h-3.5 w-3.5" /> Lock</button><button type="button" onClick={() => { setSessionUsername(""); setSessionPassword(""); setLocked(false); setStartOpen(false); setQuickOpen(false); setWindows(INITIAL_WINDOWS); }} className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><Power className="h-3.5 w-3.5" /> Sign out</button></div>
           </div>
         </section>
       )}
@@ -430,7 +465,7 @@ export function DekaOS() {
             <button type="button" className="quick-setting" onClick={() => setAchievementOpen(v => !v)}><Trophy className="h-4 w-4" /><span>Badges</span><span className="text-[9px] opacity-70">{unlocked.length}</span></button>
           </div>
           <div className="mt-3 rounded-xl border bg-secondary/50 p-3"><div className="flex items-center gap-2 text-xs text-foreground">{online ? <Wifi className="h-3.5 w-3.5 text-chart-4" /> : <WifiOff className="h-3.5 w-3.5 text-destructive" />}{online ? "Network available" : "You’re offline"}</div><p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">Notes, Files, Calculator, and Terminal still work offline.</p></div>
-          <button type="button" onClick={() => { setLocked(true); setQuickOpen(false); }} className="mt-3 flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><span className="flex items-center gap-2"><LockKeyhole className="h-3.5 w-3.5" /> Lock desktop</span><ChevronRight className="h-3.5 w-3.5" /></button>
+          <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" onClick={() => { setLocked(true); setUnlockPassword(""); setUnlockError(""); setQuickOpen(false); }} className="flex items-center justify-between rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><span className="flex items-center gap-2"><LockKeyhole className="h-3.5 w-3.5" /> Lock</span><ChevronRight className="h-3.5 w-3.5" /></button><button type="button" onClick={() => { setSessionUsername(""); setSessionPassword(""); setLocked(false); setQuickOpen(false); setWindows(INITIAL_WINDOWS); }} className="flex items-center justify-between rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><span className="flex items-center gap-2"><Power className="h-3.5 w-3.5" /> Sign out</span></button></div>
         </section>
       )}
 
@@ -452,7 +487,13 @@ export function DekaOS() {
 
       {locked && (
         <div className="deka-lock-screen">
-          <div className="text-center"><Clock3 className="mx-auto mb-5 h-6 w-6 text-primary" /><p className="font-display text-6xl font-semibold text-foreground">{time ? time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "--:--"}</p><p className="mt-2 text-sm text-muted-foreground">{time?.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</p><button type="button" onClick={() => setLocked(false)} className="mt-8 rounded-full border border-primary/40 bg-primary/10 px-6 py-2.5 text-sm text-primary transition-colors hover:bg-primary hover:text-primary-foreground">Return to desktop</button></div>
+          <form className="deka-login-card" onSubmit={event => { event.preventDefault(); if (unlockPassword === sessionPassword) { setLocked(false); setUnlockPassword(""); setUnlockError(""); } else setUnlockError("That password does not match this session."); }}>
+            <span className="deka-login-mark">D</span><p className="text-xs text-muted-foreground">Signed in as</p><h2 className="font-display text-2xl font-semibold text-foreground">{sessionUsername}</h2>
+            <label className="deka-login-field"><span>Password to unlock</span><input autoComplete="off" type="password" value={unlockPassword} onChange={event => setUnlockPassword(event.target.value)} required /></label>
+            {unlockError && <p role="alert" className="text-xs text-destructive">{unlockError}</p>}
+            <button type="submit" className="deka-login-submit">Unlock desktop <ChevronRight className="h-4 w-4" /></button>
+            <button type="button" onClick={() => { setSessionUsername(""); setSessionPassword(""); setLocked(false); setUnlockPassword(""); setWindows(INITIAL_WINDOWS); }} className="text-xs text-muted-foreground underline">Sign out instead</button>
+          </form>
         </div>
       )}
       {booting && <BootScreen onDone={() => setBooting(false)} />}
