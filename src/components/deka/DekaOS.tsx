@@ -293,7 +293,7 @@ export function DekaOS() {
       if (!account) return;
       setSessionUsername(account.username);
       setAccountIsCloud(true);
-      setPreferences(normalizePreferences(account.data.preferences));
+      setPreferences({ ...normalizePreferences(account.data.preferences), userName: account.username });
       setUnlocked(Array.isArray(account.data.achievements) ? account.data.achievements.filter((item): item is string => typeof item === "string") : []);
     }).finally(() => setCloudReady(true));
     setTime(new Date());
@@ -460,7 +460,7 @@ export function DekaOS() {
       case "files": return <FilesApp />;
       case "terminal": return <TerminalApp userName={sessionUsername} onOpenApp={openApp} />;
       case "calculator": return <CalculatorApp />;
-      case "settings": return <SettingsApp preferences={preferences} onChange={setPreferences} />;
+      case "settings": return <SettingsApp preferences={preferences} userName={sessionUsername} onChange={(next) => setPreferences({ ...next, userName: sessionUsername || "User" })} />;
       case "arcade": return <ArcadeApp />;
       case "music": return <MusicApp />;
     }
