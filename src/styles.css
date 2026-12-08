@@ -698,3 +698,17 @@
 @media (max-width: 760px) {
   .deka-notification-panel { top: 50px; right: 8px; width: min(360px, calc(100% - 16px)); }
 }
+
+
+/* App launcher favorites: pin controls stay separate from the app-opening target. */
+.launcher-app-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.launcher-app-row { display: flex; min-width: 0; align-items: stretch; gap: 2px; border: 1px solid transparent; border-radius: 13px; }
+.launcher-app-row:hover, .launcher-app-row:focus-within { border-color: var(--border); background: color-mix(in oklab, var(--secondary) 75%, transparent); }
+.launcher-app-row .launcher-app { flex: 1; border-color: transparent; background: transparent; padding: 8px 5px; }
+.launcher-app-row .launcher-app:hover { border-color: transparent; background: transparent; }
+.launcher-pin { display: grid; width: 30px; min-width: 30px; place-items: center; align-self: center; margin-right: 5px; border-radius: 8px; color: var(--muted-foreground); }
+.launcher-pin:hover, .launcher-pin-active { color: var(--primary); background: color-mix(in oklab, var(--primary) 12%, transparent); }
+@media (max-width: 420px) {
+  .launcher-app-grid { grid-template-columns: minmax(0, 1fr); }
+  .launcher-app-icon { width: 44px; height: 44px; }
+}
