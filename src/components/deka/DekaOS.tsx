@@ -53,7 +53,7 @@ const APPS: AppDefinition[] = [
 ];
 
 const INITIAL_WINDOWS: Record<AppId, DesktopWindow> = {
-  browser: { id: "browser", x: 180, y: 44, width: 960, height: 640, z: 20, open: true, minimized: false, maximized: false },
+  browser: { id: "browser", x: 180, y: 44, width: 960, height: 640, z: 20, open: false, minimized: false, maximized: false },
   notes: { id: "notes", x: 230, y: 70, width: 720, height: 540, z: 10, open: false, minimized: false, maximized: false },
   files: { id: "files", x: 260, y: 85, width: 760, height: 540, z: 10, open: false, minimized: false, maximized: false },
   terminal: { id: "terminal", x: 290, y: 100, width: 680, height: 440, z: 10, open: false, minimized: false, maximized: false },
@@ -251,7 +251,7 @@ export function DekaOS() {
           <span className="deka-mini-mark">D</span>
           <span className="font-display text-xs font-semibold tracking-wide text-foreground">DEKA OS</span>
         </button>
-        <div className="ml-4 hidden items-center gap-1.5 text-[10px] text-muted-foreground sm:flex"><AppWindow className="h-3 w-3" /> {APPS.find((app) => app.id === activeApp)?.name}</div>
+        <div className="ml-4 hidden items-center gap-1.5 text-[10px] text-muted-foreground sm:flex"><AppWindow className="h-3 w-3" /> {windows[activeApp].open && !windows[activeApp].minimized ? APPS.find((app) => app.id === activeApp)?.name : "Desktop"}</div>
         <div className="ml-auto flex items-center gap-3">
           <span className="hidden items-center gap-1.5 text-[10px] text-muted-foreground sm:flex">{online ? <Wifi className="h-3 w-3 text-chart-4" /> : <WifiOff className="h-3 w-3 text-destructive" />}{online ? "Online" : "Offline"}</span>
           <span className="font-mono text-[11px] text-foreground">{time ? time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "--:--"}</span>
