@@ -13,17 +13,17 @@ type StoredFile = {
 const DB_NAME = "deka-os-files";
 const STORE_NAME = "files";
 
-function openDatabase(): Promise<IDBDatabase> {
+function openDatabase(databaseName = DB_NAME): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
+    const request = indexedDB.open(databaseName, 1);
     request.onupgradeneeded = () => request.result.createObjectStore(STORE_NAME, { keyPath: "id" });
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 }
 
-async function withStore<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const database = await openDatabase();
+async function withStore<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>, databaseName = DB_NAME): Promise<T> {
+  const database = await openDatabase(databaseName);
   try {
     return await new Promise<T>((resolve, reject) => {
       const request = action(database.transaction(STORE_NAME, mode).objectStore(STORE_NAME));
@@ -41,7 +41,8 @@ function formatSize(size: number): string {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function FilesApp() {
+export function FilesApp({ storageScope = "regular" }: { storageScope?: "guest" | "regular" }) {
+  const databaseName = storageScope === "guest" ? "deka-os-files-guest" : DB_NAME;
   const [files, setFiles] = useState<StoredFile[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
@@ -54,7 +55,7 @@ export function FilesApp() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const refresh = async () => {
-    const result = await withStore("readonly", (store) => store.getAll() as IDBRequest<StoredFile[]>);
+    const result = await withStore("readonly", (store) => store.getAll() as IDBRequest<StoredFile[]>, databaseName);
     result.sort((a, b) => b.added - a.added);
     setFiles(result);
     setSelectedId((current) => result.some((file) => file.id === current) ? current : result[0]?.id ?? "");
@@ -90,7 +91,7 @@ export function FilesApp() {
     setError("");
     try {
       for (const file of Array.from(list)) {
-        await withStore("readwrite", (store) => store.put({ id: crypto.randomUUID(), name: file.name, type: file.type || "application/octet-stream", size: file.size, added: Date.now(), blob: file } satisfies StoredFile));
+        await withStore("readwrite", (store) => store.put({ id: crypto.randomUUID(), name: file.name, type: file.type || "application/octet-stream", size: file.size, added: Date.now(), blob: file } satisfies StoredFile), databaseName);
       }
       await refresh();
     } catch {
@@ -117,7 +118,7 @@ export function FilesApp() {
     if (nextName.length > 180 || /[\\\\/]/.test(nextName)) { setError("Choose a file name under 180 characters without slashes."); return; }
     setError("");
     try {
-      await withStore("readwrite", (store) => store.put({ ...selected, name: nextName } satisfies StoredFile));
+      await withStore("readwrite", (store) => store.put({ ...selected, name: nextName } satisfies StoredFile), databaseName);
       await refresh();
     } catch { setError("That file couldn't be renamed."); }
   };
@@ -125,7 +126,7 @@ export function FilesApp() {
   const remove = async () => {
     if (!selected) return;
     try {
-      await withStore("readwrite", (store) => store.delete(selected.id));
+      await withStore("readwrite", (store) => store.delete(selected.id), databaseName);
       await refresh();
     } catch {
       setError("The file couldn't be removed.");
