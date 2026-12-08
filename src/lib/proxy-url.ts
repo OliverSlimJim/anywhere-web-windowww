@@ -26,7 +26,11 @@ export function decodeOrigin(enc: string): string {
 /** Absolute http(s) URL -> path on this site that loads it through the proxy. */
 export function toProxyUrl(url: string): string {
   const u = new URL(url);
-  return PROXY_PREFIX + encodeOrigin(u.origin) + u.pathname + u.search + u.hash;
+  // A root URL needs no extra slash after the encoded origin. The proxy handler
+  // already defaults a missing path to "/", and keeping the route to one segment
+  // avoids router ambiguity on the root homepage URL.
+  const path = u.pathname === "/" ? "" : u.pathname;
+  return PROXY_PREFIX + encodeOrigin(u.origin) + path + u.search + u.hash;
 }
 
 /** Inverse of toProxyUrl for a path (+ search). Returns null if it is not a proxy path. */
