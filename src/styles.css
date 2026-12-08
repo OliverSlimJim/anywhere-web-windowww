@@ -222,3 +222,278 @@
 .glow-text {
   animation: pulse-glow 2.5s ease-in-out infinite;
 }
+
+
+/* DEKA OS desktop shell */
+.deka-os {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  min-height: 420px;
+  overflow: hidden;
+  color: var(--foreground);
+  background: var(--background);
+}
+.deka-wallpaper {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 16% 16%, oklch(0.58 0.17 25 / 0.24), transparent 42%),
+    radial-gradient(ellipse at 82% 78%, oklch(0.48 0.13 155 / 0.18), transparent 45%),
+    linear-gradient(135deg, oklch(0.10 0.035 260), oklch(0.075 0.025 25) 58%, oklch(0.10 0.04 155));
+}
+.wallpaper-grid .deka-wallpaper {
+  background-image:
+    linear-gradient(oklch(0.8 0.04 80 / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, oklch(0.8 0.04 80 / 0.045) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 30%, oklch(0.6 0.16 25 / 0.18), transparent 60%),
+    linear-gradient(135deg, oklch(0.10 0.035 260), oklch(0.075 0.025 25));
+  background-size: 28px 28px, 28px 28px, auto, auto;
+}
+.wallpaper-solstice .deka-wallpaper {
+  background:
+    radial-gradient(ellipse at 50% 110%, oklch(0.62 0.15 75 / 0.28), transparent 55%),
+    radial-gradient(ellipse at 80% 10%, oklch(0.5 0.15 155 / 0.2), transparent 45%),
+    linear-gradient(145deg, oklch(0.09 0.035 250), oklch(0.08 0.025 25));
+}
+.deka-topbar {
+  position: absolute;
+  z-index: 70;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid oklch(0.85 0.04 80 / 0.10);
+  background: oklch(0.06 0.025 260 / 0.72);
+  backdrop-filter: blur(22px);
+}
+.deka-mini-mark, .deka-boot-mark {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  font-family: var(--font-display);
+  font-weight: 800;
+  box-shadow: 0 4px 18px oklch(0.6 0.18 25 / 0.25);
+}
+.deka-mini-mark { width: 25px; height: 25px; border-radius: 8px; font-size: 13px; }
+.deka-desktop {
+  position: absolute;
+  inset: 44px 0 66px;
+  overflow: hidden;
+}
+.desktop-icons {
+  position: absolute;
+  z-index: 1;
+  top: 22px;
+  left: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, 78px);
+  gap: 10px 8px;
+}
+.desktop-icon {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 5px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  color: oklch(0.94 0.02 80);
+  font-size: 10px;
+  line-height: 1.25;
+  text-align: center;
+  text-shadow: 0 1px 5px #000;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+.desktop-icon:hover, .desktop-icon:focus-visible {
+  border-color: oklch(0.9 0.03 80 / 0.2);
+  background: oklch(0.85 0.03 80 / 0.10);
+  outline: none;
+}
+.desktop-icon:active { transform: scale(0.97); }
+.desktop-icon-art {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid oklch(0.9 0.04 80 / 0.18);
+  border-radius: 14px;
+  color: var(--primary);
+  background: linear-gradient(145deg, oklch(0.25 0.04 260 / 0.95), oklch(0.13 0.03 25 / 0.95));
+  box-shadow: 0 8px 20px oklch(0 0 0 / 0.18), inset 0 1px oklch(1 0 0 / 0.07);
+}
+.desktop-summary {
+  position: absolute;
+  top: 26px;
+  right: 28px;
+  width: min(270px, calc(100% - 220px));
+  padding: 22px;
+  border: 1px solid oklch(0.9 0.03 80 / 0.13);
+  border-radius: 22px;
+  background: linear-gradient(145deg, oklch(0.12 0.03 260 / 0.72), oklch(0.10 0.025 25 / 0.58));
+  box-shadow: 0 20px 60px oklch(0 0 0 / 0.12);
+  backdrop-filter: blur(16px);
+}
+.os-window {
+  position: absolute;
+  display: flex;
+  min-width: 300px;
+  min-height: 260px;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid oklch(0.9 0.04 80 / 0.17);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 28px 90px oklch(0 0 0 / 0.42);
+  animation: window-in 180ms ease-out;
+}
+.os-window-active { border-color: oklch(0.8 0.06 80 / 0.28); box-shadow: 0 28px 90px oklch(0 0 0 / 0.48), 0 0 0 1px oklch(0.7 0.15 25 / 0.10); }
+.os-titlebar {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 9px 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--card) 88%, var(--background));
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.os-titlebar:active { cursor: grabbing; }
+.os-window-button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  transition: background 120ms ease, color 120ms ease;
+}
+.os-window-button:hover { color: var(--foreground); background: var(--secondary); }
+.os-window-close:hover { color: white; background: #c83b4a; }
+.os-resize-handle {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.os-resize-handle::after {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted-foreground);
+  border-bottom: 2px solid var(--muted-foreground);
+  content: "";
+  opacity: 0.55;
+}
+.deka-dock {
+  position: absolute;
+  z-index: 75;
+  right: 50%;
+  bottom: 10px;
+  display: flex;
+  max-width: calc(100% - 20px);
+  align-items: center;
+  gap: 5px;
+  padding: 7px;
+  border: 1px solid oklch(0.9 0.04 80 / 0.16);
+  border-radius: 18px;
+  background: oklch(0.07 0.025 260 / 0.78);
+  box-shadow: 0 12px 40px oklch(0 0 0 / 0.35);
+  backdrop-filter: blur(24px);
+  transform: translateX(50%);
+}
+.dock-button {
+  position: relative;
+  display: inline-flex;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: oklch(0.83 0.025 80);
+  transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+}
+.dock-button:hover { color: var(--foreground); background: oklch(0.9 0.03 80 / 0.10); transform: translateY(-2px); }
+.dock-button-active { color: var(--primary); border-color: oklch(0.75 0.12 25 / 0.25); background: oklch(0.7 0.15 25 / 0.12); }
+.dock-divider { width: 1px; height: 26px; flex: 0 0 auto; margin: 0 2px; background: oklch(0.9 0.03 80 / 0.16); }
+.dock-running-dot { position: absolute; right: 50%; bottom: 3px; width: 4px; height: 4px; border-radius: 999px; background: var(--primary); transform: translateX(50%); }
+.topbar-icon { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 9px; color: var(--muted-foreground); }
+.topbar-icon:hover, .topbar-icon[aria-expanded="true"] { color: var(--foreground); background: oklch(0.9 0.03 80 / 0.10); }
+.deka-menu-backdrop { position: absolute; z-index: 79; inset: 44px 0 0; background: oklch(0 0 0 / 0.12); }
+.deka-start-menu, .deka-quick-panel {
+  position: absolute;
+  z-index: 80;
+  bottom: 76px;
+  width: min(390px, calc(100% - 24px));
+  padding: 18px;
+  border: 1px solid oklch(0.9 0.04 80 / 0.16);
+  border-radius: 20px;
+  background: oklch(0.10 0.03 260 / 0.96);
+  box-shadow: 0 24px 80px oklch(0 0 0 / 0.48);
+  backdrop-filter: blur(28px);
+  animation: fade-in 140ms ease-out;
+}
+.deka-start-menu { left: 12px; }
+.deka-quick-panel { right: 12px; width: min(300px, calc(100% - 24px)); }
+.deka-avatar { display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid oklch(0.8 0.1 25 / 0.3); border-radius: 14px; color: var(--primary); background: oklch(0.7 0.15 25 / 0.12); font-weight: 700; }
+.launcher-search { display: flex; height: 42px; align-items: center; gap: 9px; padding: 0 12px; border: 1px solid var(--border); border-radius: 12px; background: oklch(0.05 0.02 260 / 0.7); }
+.launcher-search:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px oklch(0.7 0.15 25 / 0.12); }
+.launcher-app { display: flex; min-width: 0; align-items: center; gap: 10px; padding: 10px 8px; border: 1px solid transparent; border-radius: 12px; text-align: left; }
+.launcher-app:hover, .launcher-app:focus-visible { border-color: var(--border); background: var(--secondary); outline: none; }
+.launcher-app-icon { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; border: 1px solid var(--border); border-radius: 11px; color: var(--primary); background: var(--card); }
+.quick-setting { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 12px 10px; border: 1px solid var(--border); border-radius: 12px; color: var(--muted-foreground); background: var(--card); text-align: left; font-size: 12px; }
+.quick-setting-on { color: var(--primary); border-color: oklch(0.7 0.15 25 / 0.45); background: oklch(0.7 0.15 25 / 0.10); }
+.deka-snow { position: absolute; z-index: -1; inset: 44px 0 66px; overflow: hidden; pointer-events: none; }
+.deka-snow span { position: absolute; top: -12px; width: 3px; height: 3px; border-radius: 50%; background: oklch(0.95 0.02 80); animation: deka-snowfall linear infinite; }
+@keyframes deka-snowfall { to { transform: translateY(calc(100vh + 24px)); } }
+.deka-boot { position: absolute; z-index: 110; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 0; color: var(--foreground); background: var(--background); cursor: pointer; animation: intro-fade 180ms ease-out; }
+.deka-boot-mark { width: 62px; height: 62px; margin-bottom: 24px; border-radius: 20px; font-size: 34px; animation: boot-mark 1.2s ease-in-out infinite alternate; }
+.deka-boot-progress { width: 180px; height: 3px; margin-top: 26px; overflow: hidden; border-radius: 999px; background: var(--secondary); }
+.deka-boot-progress span { display: block; width: 45%; height: 100%; border-radius: inherit; background: var(--primary); animation: boot-progress 1.3s ease-in-out infinite; }
+@keyframes boot-mark { to { transform: translateY(-4px); box-shadow: 0 8px 30px oklch(0.6 0.18 25 / 0.38); } }
+@keyframes boot-progress { from { transform: translateX(-110%); } to { transform: translateX(340%); } }
+.deka-lock-screen { position: absolute; z-index: 105; inset: 0; display: grid; place-items: center; background: oklch(0.055 0.025 260 / 0.94); backdrop-filter: blur(28px); }
+@media (max-width: 760px) {
+  .deka-topbar { padding: 0 10px; }
+  .deka-desktop { inset-bottom: 64px; }
+  .desktop-icons { top: 12px; left: 8px; grid-template-columns: repeat(2, 68px); gap: 5px 2px; }
+  .desktop-icon { padding: 7px 2px; font-size: 9px; }
+  .desktop-icon-art { width: 38px; height: 38px; border-radius: 12px; }
+  .desktop-summary { display: none; }
+  .deka-dock { bottom: 7px; gap: 2px; padding: 5px; border-radius: 15px; }
+  .dock-button { width: 36px; height: 38px; }
+  .deka-start-menu, .deka-quick-panel { bottom: 65px; }
+  .os-window { min-width: 0; max-width: calc(100% - 8px); }
+}
+@media (max-width: 420px) {
+  .desktop-icons { grid-template-columns: repeat(2, 60px); }
+  .desktop-icon-art { width: 34px; height: 34px; }
+  .deka-dock { gap: 1px; }
+  .dock-button { width: 31px; height: 36px; }
+  .dock-button svg { width: 17px; height: 17px; }
+  .dock-divider { margin: 0; }
+  .deka-start-menu, .deka-quick-panel { padding: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deka-os *, .deka-os *::before, .deka-os *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+}
+:root[data-deka-motion="reduced"] .deka-os *, :root[data-deka-motion="reduced"] .deka-os *::before, :root[data-deka-motion="reduced"] .deka-os *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
