@@ -24,10 +24,11 @@ export function SystemMonitorApp() {
     return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); window.clearInterval(timer); };
   }, []);
   const memory = (performance as MemoryPerformance).memory;
+  const deviceMemory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
   const cards = [
     { title: "Network", value: online ? "Online" : "Offline", detail: "Browser connection status", icon: online ? Wifi : WifiOff },
     { title: "CPU threads", value: navigator.hardwareConcurrency ? String(navigator.hardwareConcurrency) : "Not available", detail: "Logical processors reported by browser", icon: Cpu },
-    { title: "Device memory", value: navigator.deviceMemory ? navigator.deviceMemory + " GB" : "Not exposed", detail: "Optional browser estimate", icon: HardDrive },
+    { title: "Device memory", value: deviceMemory ? deviceMemory + " GB" : "Not exposed", detail: "Optional browser estimate", icon: HardDrive },
     { title: "JavaScript memory", value: memory ? formatBytes(memory.usedJSHeapSize) : "Not exposed", detail: memory ? "Used by this page's JavaScript" : "Browser may hide this metric", icon: Activity },
     { title: "Site storage", value: formatBytes(storage.usage), detail: storage.quota ? "Quota: " + formatBytes(storage.quota) : "Storage estimate for this site", icon: HardDrive },
     { title: "Viewport", value: window.innerWidth + " × " + window.innerHeight, detail: "Current page dimensions", icon: Monitor },
