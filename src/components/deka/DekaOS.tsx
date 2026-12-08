@@ -59,6 +59,54 @@ const APPS: AppDefinition[] = [
   { id: "music", name: "Music", description: "Play audio files from your device", icon: Music },
 ];
 
+const ACHIEVEMENTS = [
+  { id: "first-app", name: "App Explorer", description: "Open your first app.", rarity: "Common" },
+  { id: "app-browser", name: "Web Wanderer", description: "Open Deka Browser.", rarity: "Common" },
+  { id: "app-notes", name: "Thought Collector", description: "Open Notes.", rarity: "Common" },
+  { id: "app-files", name: "File Finder", description: "Open Files.", rarity: "Common" },
+  { id: "app-terminal", name: "Command Curious", description: "Visit the Terminal.", rarity: "Uncommon" },
+  { id: "app-calculator", name: "Math Wizard", description: "Open Calculator.", rarity: "Common" },
+  { id: "app-settings", name: "Personal Touch", description: "Open Settings.", rarity: "Common" },
+  { id: "arcade-open", name: "Arcade Rookie", description: "Enter the Arcade.", rarity: "Common" },
+  { id: "app-music", name: "DJ DEKA", description: "Open Music.", rarity: "Uncommon" },
+  { id: "app-count-4", name: "Multitasker", description: "Explore four different apps.", rarity: "Uncommon" },
+  { id: "app-count-8", name: "Desktop Dominator", description: "Explore every app.", rarity: "Epic" },
+  { id: "pet-friend", name: "Pet Friend", description: "Say hello to your desktop pet.", rarity: "Common" },
+  { id: "pet-regular", name: "Best Buds", description: "Visit your desktop pet again.", rarity: "Rare" },
+  { id: "chaos-on", name: "Chaos Unleashed", description: "Turn on Chaos mode.", rarity: "Uncommon" },
+  { id: "chaos-legend", name: "Agent of Chaos", description: "Keep the chaos going.", rarity: "Epic" },
+  { id: "online-again", name: "Back Online", description: "Reconnect to the internet.", rarity: "Uncommon" },
+  { id: "night-owl", name: "Night Owl", description: "Check DEKA late in the evening.", rarity: "Rare" },
+  { id: "early-bird", name: "Early Bird", description: "Start DEKA early in the morning.", rarity: "Rare" },
+  { id: "theme-horror", name: "Spooky Season", description: "Choose the Horror theme.", rarity: "Rare" },
+  { id: "theme-pixel", name: "Pixel Perfect", description: "Choose the Pixel theme.", rarity: "Rare" },
+  { id: "secret-curious", name: "Curiosity Detected", description: "You found a little DEKA secret.", rarity: "Legendary" },
+  { id: "all-apps", name: "DEKA Completionist", description: "Unlock the app explorer set.", rarity: "Legendary" },
+] as const;
+
+const RANDOM_NOTIFICATIONS = [
+  { title: "System memo", message: "A tiny pixel has been promoted to senior pixel." },
+  { title: "Friendly reminder", message: "Your desktop appreciates being visited." },
+  { title: "DEKA weather", message: "100% chance of pixels. Slight chance of snacks." },
+  { title: "Breaking news", message: "Local calculator still excellent at arithmetic." },
+  { title: "Maintenance note", message: "The dust bunnies have been asked to work remotely." },
+  { title: "Secret signal", message: "If you are reading this, you are reading this." },
+  { title: "System status", message: "Everything is under control. Probably." },
+  { title: "Desktop bulletin", message: "A background window is thinking about becoming a foreground window." },
+  { title: "Pet update", message: "Your desktop creature sends a tiny wave." },
+  { title: "Achievement hint", message: "Try opening different apps. DEKA notices." },
+  { title: "Fun fact", message: "The word 'queue' is just Q followed by four silent letters waiting in line." },
+  { title: "Important", message: "Please thank your keyboard for its service." },
+  { title: "Arcade report", message: "The high-score goblin has entered the building." },
+  { title: "Storage report", message: "No floppy disks were harmed in this notification." },
+  { title: "Mystery ping", message: "Something somewhere just made a very tiny beep. Probably." },
+  { title: "DEKA tip", message: "You can customize the look of your desktop in Settings." },
+  { title: "Unscheduled fun", message: "This notification has no practical purpose. Enjoy." },
+  { title: "System joke", message: "Why did the computer get glasses? To improve its web sight." },
+  { title: "Rare transmission", message: "The desktop says: you're doing great. Keep exploring." },
+  { title: "Pixel report", message: "All pixels accounted for. One is on coffee break." },
+] as const;
+
 const DESKTOP_STATUSES = [
   "I'm sowrry teach teach",
   "Suddap",
@@ -211,6 +259,9 @@ export function DekaOS() {
   const [chaosMode, setChaosMode] = useState(false);
   const [soundOn, setSoundOn] = useState(false);
   const [chaosMessage, setChaosMessage] = useState("");
+  const [notification, setNotification] = useState<{ title: string; message: string; kind: "achievement" | "random"; rarity?: string } | null>(null);
+  const [petVisits, setPetVisits] = useState(0);
+  const [openedApps, setOpenedApps] = useState<string[]>([]);
   const [petMood, setPetMood] = useState("hi");
   const [achievementOpen, setAchievementOpen] = useState(false);
   const [unlocked, setUnlocked] = useState<string[]>([]);
@@ -273,6 +324,30 @@ export function DekaOS() {
   }, [chaosMode]);
 
   useEffect(() => {
+    if (!preferencesReady || locked || booting) return;
+    const timer = window.setInterval(() => {
+      if (Math.random() > 0.55) {
+        const item = RANDOM_NOTIFICATIONS[Math.floor(Math.random() * RANDOM_NOTIFICATIONS.length)];
+        setNotification({ ...item, kind: "random" });
+      }
+    }, 52000);
+    return () => window.clearInterval(timer);
+  }, [preferencesReady, locked, booting]);
+
+  useEffect(() => {
+    if (!notification) return;
+    const timer = window.setTimeout(() => setNotification(null), notification.kind === "achievement" ? 6500 : 5200);
+    return () => window.clearTimeout(timer);
+  }, [notification]);
+
+  useEffect(() => {
+    if (!preferencesReady) return;
+    const hour = new Date().getHours();
+    if (hour >= 22 || hour < 4) unlock("night-owl");
+    if (hour >= 5 && hour < 8) unlock("early-bird");
+  }, [preferencesReady]);
+
+  useEffect(() => {
     if (!chaosMode) { setChaosMessage(""); return; }
     const jokes = ["The calculator has requested a snack.", "System status: mildly bewildered.", "The desktop council is in session.", "A tiny goblin has moved your pixels.", "Please remain calm. The wallpaper is thinking."];
     const timer = window.setInterval(() => setChaosMessage(jokes[Math.floor(Math.random() * jokes.length)]), 18000);
@@ -287,7 +362,12 @@ export function DekaOS() {
     }, 500);
     return () => window.clearTimeout(timer);
   }, [preferences, unlocked, sessionUsername, cloudReady, accountIsCloud]);
-  const unlock = (id: string) => setUnlocked(current => current.includes(id) ? current : [...current, id]);
+  const unlock = (id: string) => {
+    if (unlocked.includes(id)) return;
+    setUnlocked(current => current.includes(id) ? current : [...current, id]);
+    const achievement = ACHIEVEMENTS.find(item => item.id === id);
+    if (achievement) setNotification({ title: `Achievement unlocked: ${achievement.name}`, message: achievement.description, kind: "achievement", rarity: achievement.rarity });
+  };
   const playUiSound = () => { if (!soundOn) return; try { const AudioContextType = window.AudioContext; const context = new AudioContextType(); const oscillator = context.createOscillator(); const gain = context.createGain(); oscillator.frequency.value = 660; gain.gain.value = 0.035; oscillator.connect(gain); gain.connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + 0.055); oscillator.onended = () => void context.close(); } catch { /* audio is optional */ } };
 
   useEffect(() => {
@@ -309,7 +389,14 @@ export function DekaOS() {
   }, []);
 
   const openApp = useCallback((id: AppId) => {
-    setUnlocked(current => current.includes(id === "arcade" ? "arcade-open" : "first-app") ? current : [...current, id === "arcade" ? "arcade-open" : "first-app"]);
+    unlock("first-app");
+    unlock(id === "arcade" ? "arcade-open" : `app-${id}`);
+    setOpenedApps(current => {
+      const next = current.includes(id) ? current : [...current, id];
+      if (next.length >= 4) unlock("app-count-4");
+      if (next.length >= APPS.length) { unlock("app-count-8"); unlock("all-apps"); }
+      return next;
+    });
     zRef.current += 1;
     const z = zRef.current;
     setActiveApp(id);
@@ -317,7 +404,7 @@ export function DekaOS() {
     setStartOpen(false);
     setQuickOpen(false);
     setLauncherQuery("");
-  }, []);
+  }, [unlocked]);
 
   const updateWindow = (id: AppId, patch: Partial<DesktopWindow>) => {
     setWindows((current) => ({ ...current, [id]: { ...current[id], ...patch } }));
@@ -437,10 +524,11 @@ export function DekaOS() {
           ))}
         </div>
         <DesktopSummary time={time} userName={sessionUsername} />
-        <button type="button" className="deka-pet" onClick={() => { setPetMood(m => m === "hi" ? "nom" : m === "nom" ? "zoom" : "hi"); unlock("pet-friend"); playUiSound(); }} aria-label="Pet the desktop creature" title="Click your desktop pet"><span className="deka-pet-face">{petMood === "nom" ? "◕ᴗ◕" : petMood === "zoom" ? "≧▽≦" : "•ᴗ•"}</span><span className="deka-pet-caption">{petMood === "nom" ? "nom nom" : petMood === "zoom" ? "ZOOM" : "hi :)"}</span></button>
+        <button type="button" className="deka-pet" onClick={() => { setPetMood(m => m === "hi" ? "nom" : m === "nom" ? "zoom" : "hi"); setPetVisits(count => { if (count >= 1) unlock("pet-regular"); return count + 1; }); unlock("pet-friend"); playUiSound(); }} aria-label="Pet the desktop creature" title="Click your desktop pet"><span className="deka-pet-face">{petMood === "nom" ? "◕ᴗ◕" : petMood === "zoom" ? "≧▽≦" : "•ᴗ•"}</span><span className="deka-pet-caption">{petMood === "nom" ? "nom nom" : petMood === "zoom" ? "ZOOM" : "hi :)"}</span></button>
         <button type="button" className="deka-achievement-button" onClick={() => setAchievementOpen(v => !v)} aria-label="View achievements"><Trophy className="h-3.5 w-3.5" /> {unlocked.length} badges</button>
         {chaosMessage && chaosMode && <aside className="deka-chaos-toast" role="status"><span>{chaosMessage}</span><button type="button" onClick={() => setChaosMessage("")} aria-label="Dismiss notification"><X className="h-3 w-3" /></button></aside>}
-        {achievementOpen && <aside className="deka-achievement-panel"><div className="flex items-center justify-between"><strong className="text-xs">Achievement shelf</strong><button type="button" onClick={() => setAchievementOpen(false)} aria-label="Close achievements"><X className="h-3.5 w-3.5" /></button></div><p className="my-2 text-[10px] text-muted-foreground">Unlock a few by exploring DEKA.</p>{[{id:"first-app",name:"App Explorer"},{id:"pet-friend",name:"Pet Friend"},{id:"arcade-open",name:"Arcade Rookie"},{id:"chaos-on",name:"Chaos Unleashed"}].map(a => <div key={a.id} className="flex items-center gap-2 border-t py-2 text-xs"><Trophy className={"h-3.5 w-3.5 " + (unlocked.includes(a.id) ? "text-primary" : "text-muted-foreground")} />{a.name}<span className="ml-auto text-[10px] text-muted-foreground">{unlocked.includes(a.id) ? "Unlocked" : "Locked"}</span></div>)}</aside>}
+        {notification && <aside className="deka-chaos-toast" role="status" aria-live="polite"><div className="min-w-0 flex-1"><p className="text-[10px] font-semibold uppercase tracking-wider">{notification.kind === "achievement" ? `🏆 ${notification.rarity} achievement` : "✦ DEKA notification"}</p><p className="mt-1 text-xs font-semibold">{notification.title}</p><p className="mt-1 text-[11px] leading-4">{notification.message}</p></div><button type="button" onClick={() => setNotification(null)} aria-label="Dismiss notification"><X className="h-3 w-3" /></button></aside>}
+        {achievementOpen && <aside className="deka-achievement-panel"><div className="flex items-center justify-between"><strong className="text-xs">Achievement shelf</strong><button type="button" onClick={() => setAchievementOpen(false)} aria-label="Close achievements"><X className="h-3.5 w-3.5" /></button></div><p className="my-2 text-[10px] text-muted-foreground">Unlock a few by exploring DEKA.</p>{ACHIEVEMENTS.map(a => <div key={a.id} className="flex items-center gap-2 border-t py-2 text-xs"><Trophy className={"h-3.5 w-3.5 shrink-0 " + (unlocked.includes(a.id) ? "text-primary" : "text-muted-foreground")} /><span className="min-w-0 flex-1"><span className="block">{a.name}</span><span className="block text-[10px] text-muted-foreground">{a.description} · {a.rarity}</span></span><span className="text-[10px] text-muted-foreground">{unlocked.includes(a.id) ? "Unlocked" : "Locked"}</span></div>)}</aside>}
         <aside className="deka-status-widget" aria-label="Desktop status message" aria-live="polite">
           <span className="deka-status-dot" aria-hidden="true" />
           <div className="deka-status-copy">
