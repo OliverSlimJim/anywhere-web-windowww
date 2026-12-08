@@ -17,7 +17,7 @@ export const DEFAULT_PREFERENCES: DekaPreferences = {
   accent: "cranberry",
   wallpaper: "aurora",
   theme: "classic",
-  snow: true;
+  snow: true,
   reduceMotion: false,
 };
 
