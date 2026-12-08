@@ -34,8 +34,9 @@ export function TerminalApp({ userName, onOpenApp }: { userName: string; onOpenA
     print(`${userName.toLowerCase().replace(/\s+/g, "-")}@deka ~ % ${trimmed}`);
     setHistory((current) => [...current, trimmed]);
     setHistoryIndex(-1);
-    const [name = "", ...args] = trimmed.split(/\s+/);
-    const argument = args.join(" ");
+    const commandParts = trimmed.split(/\s+/);
+    const name = commandParts.shift() ?? "";
+    const argument = commandParts.join(" ");
 
     switch (name.toLowerCase()) {
       case "help":
