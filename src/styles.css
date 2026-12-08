@@ -593,11 +593,58 @@
 .desktop-icons {
   grid-template-columns: repeat(3, 94px);
   gap: 12px 10px;
-  max-height: calc(100% - 130px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in oklab, var(--primary) 45%, transparent) transparent;
+  max-height: none;
+  overflow: visible;
+  align-content: start;
+}
+.desktop-page-controls {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  min-width: 0;
+  margin-top: 2px;
+  padding: 6px 7px;
+  border: 1px solid color-mix(in oklab, white 16%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklab, #111827 72%, transparent);
+  box-shadow: 0 5px 18px #0002;
+  backdrop-filter: blur(12px);
+}
+.desktop-page-arrow {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--foreground);
+  transition: background 140ms ease, opacity 140ms ease;
+}
+.desktop-page-arrow:hover:not(:disabled) { background: color-mix(in oklab, var(--primary) 22%, transparent); }
+.desktop-page-arrow:disabled { opacity: 0.3; cursor: default; }
+.desktop-page-label {
+  margin: 0 3px;
+  color: color-mix(in oklab, white 78%, transparent);
+  font-size: 9px;
+  white-space: nowrap;
+}
+.desktop-page-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: color-mix(in oklab, white 34%, transparent);
+  transition: transform 140ms ease, background 140ms ease;
+}
+.desktop-page-dot-active {
+  background: var(--primary);
+  transform: scale(1.2);
+}
+.desktop-page-dot:focus-visible, .desktop-page-arrow:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 .desktop-icon {
   gap: 8px;
@@ -644,7 +691,7 @@
 .deka-guest-button span { color: var(--muted-foreground); font-size: 10px; font-weight: 400; }
 .deka-guest-button:hover { border-color: var(--primary); background: color-mix(in oklab, var(--primary) 9%, var(--secondary)); }
 @media (max-width: 760px) {
-  .desktop-icons { grid-template-columns: repeat(2, 76px); gap: 7px 5px; max-height: calc(100% - 150px); }
+  .desktop-icons { grid-template-columns: repeat(2, 76px); gap: 7px 5px; max-height: none; overflow: visible; }
   .desktop-icon { min-height: 84px; padding: 6px 2px; font-size: 10px; }
   .desktop-icon-art { width: 52px; height: 52px; border-radius: 15px; }
   .desktop-icon-art svg { width: 26px; height: 26px; }
