@@ -24,7 +24,8 @@ export function TerminalApp({ userName, onOpenApp }: { userName: string; onOpenA
   }, [lines]);
 
   const print = (text: string, kind?: Line["kind"]) => {
-    setLines((current) => [...current, { id: nextId.current++, text, kind }]);
+    const id = nextId.current++;
+    setLines((current) => [...current, kind ? { id, text, kind } : { id, text }]);
   };
 
   const run = (raw: string) => {

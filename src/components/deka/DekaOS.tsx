@@ -179,8 +179,8 @@ export function DekaOS() {
     } catch {
       // The current session still reflects the selected appearance.
     }
-    document.documentElement.dataset.dekaAccent = preferences.accent;
-    document.documentElement.dataset.dekaMotion = preferences.reduceMotion ? "reduced" : "full";
+    document.documentElement.dataset["dekaAccent"] = preferences.accent;
+    document.documentElement.dataset["dekaMotion"] = preferences.reduceMotion ? "reduced" : "full";
   }, [preferences, preferencesReady]);
 
   const focusApp = useCallback((id: AppId) => {
