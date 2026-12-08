@@ -39,6 +39,7 @@ import {
   type AppId,
   type DekaPreferences,
 } from "./os-config";
+import { isDekaAccountsConfigured, loginDekaAccount, logoutDekaAccount, registerDekaAccount, restoreDekaAccount, saveDekaCloudData } from "@/lib/deka-account";
 
 type AppDefinition = {
   id: AppId;
@@ -190,6 +191,9 @@ export function DekaOS() {
   const [preferencesReady, setPreferencesReady] = useState(false);
   const [sessionUsername, setSessionUsername] = useState("");
   const [sessionPassword, setSessionPassword] = useState("");
+  const [accountMode, setAccountMode] = useState<"login" | "register">("login");
+  const [accountBusy, setAccountBusy] = useState(false);
+  const [cloudReady, setCloudReady] = useState(false);
   const [loginUsername, setLoginUsername] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState("");
@@ -223,6 +227,12 @@ export function DekaOS() {
     setPreferencesReady(true);
     try { setUnlocked(JSON.parse(localStorage.getItem("deka-achievements-v1") || "[]")); } catch { setUnlocked([]); }
     setAchievementsReady(true);
+    void restoreDekaAccount().then(account => {
+      if (!account) return;
+      setSessionUsername(account.username);
+      setPreferences(normalizePreferences(account.data.preferences));
+      setUnlocked(Array.isArray(account.data.achievements) ? account.data.achievements.filter((item): item is string => typeof item === "string") : []);
+    }).finally(() => setCloudReady(true));
     setTime(new Date());
     setOnline(navigator.onLine);
 
@@ -263,20 +273,27 @@ export function DekaOS() {
     return () => window.clearInterval(timer);
   }, [chaosMode]);
 
-  useEffect(() => { if (!achievementsReady) return; try { localStorage.setItem("deka-achievements-v1", JSON.stringify(unlocked)); } catch { /* session-only fallback */ } }, [unlocked, achievementsReady]);
+  useEffect(() => { if (!achievementsReady || sessionUsername) return; try { localStorage.setItem("deka-achievements-v1", JSON.stringify(unlocked)); } catch { /* session-only fallback */ } }, [unlocked, achievementsReady, sessionUsername]);
+  useEffect(() => {
+    if (!cloudReady || !sessionUsername || !isDekaAccountsConfigured) return;
+    const timer = window.setTimeout(() => {
+      void saveDekaCloudData({ preferences, achievements: unlocked }).catch(error => console.error("DEKA cloud save failed:", error));
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [preferences, unlocked, sessionUsername, cloudReady]);
   const unlock = (id: string) => setUnlocked(current => current.includes(id) ? current : [...current, id]);
   const playUiSound = () => { if (!soundOn) return; try { const AudioContextType = window.AudioContext; const context = new AudioContextType(); const oscillator = context.createOscillator(); const gain = context.createGain(); oscillator.frequency.value = 660; gain.gain.value = 0.035; oscillator.connect(gain); gain.connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + 0.055); oscillator.onended = () => void context.close(); } catch { /* audio is optional */ } };
 
   useEffect(() => {
     if (!preferencesReady) return;
-    try {
+    if (!sessionUsername) try {
       localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ ...preferences, userName: DEFAULT_PREFERENCES.userName }));
     } catch {
       // The current session still reflects the selected appearance.
     }
     document.documentElement.dataset["dekaAccent"] = preferences.accent;
     document.documentElement.dataset["dekaMotion"] = preferences.reduceMotion ? "reduced" : "full";
-  }, [preferences, preferencesReady]);
+  }, [preferences, preferencesReady, sessionUsername]);
 
   const focusApp = useCallback((id: AppId) => {
     zRef.current += 1;
@@ -344,25 +361,43 @@ export function DekaOS() {
   if (!sessionUsername) return (
     <main className={`deka-login-screen wallpaper-${preferences.wallpaper} theme-${preferences.theme}`}>
       <div className="deka-wallpaper" aria-hidden="true" />
-      <form className="deka-login-card" onSubmit={event => {
+      <form className="deka-login-card" onSubmit={async event => {
         event.preventDefault();
-        const username = loginUsername.trim().slice(0, 24);
-        if (!username || !loginPassword) { setLoginError("Enter a username and password to start your session."); return; }
-        setSessionUsername(username);
-        setSessionPassword(loginPassword);
-        setLoginUsername("");
-        setLoginPassword("");
+        if (!loginUsername.trim() || !loginPassword) { setLoginError("Enter a username and password."); return; }
+        setAccountBusy(true);
         setLoginError("");
+        try {
+          if (!isDekaAccountsConfigured) throw new Error("Cloud accounts are not configured yet. You can use temporary mode below, or connect Supabase to enable real accounts.");
+          const account = accountMode === "register"
+            ? await registerDekaAccount(loginUsername, loginPassword)
+            : await loginDekaAccount(loginUsername, loginPassword);
+          setSessionUsername(account.username);
+          setSessionPassword("");
+          setPreferences(normalizePreferences(account.data.preferences));
+          setUnlocked(Array.isArray(account.data.achievements) ? account.data.achievements.filter((item): item is string => typeof item === "string") : []);
+          setCloudReady(true);
+          setLoginUsername("");
+          setLoginPassword("");
+        } catch (error) {
+          setLoginError(error instanceof Error ? error.message : "Account request failed.");
+        } finally {
+          setAccountBusy(false);
+        }
       }}>
         <span className="deka-login-mark">D</span>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">Personal desktop</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">DEKA cloud account</p>
         <h1 className="font-display text-2xl font-semibold text-foreground">Welcome to DEKA OS</h1>
-        <p className="text-xs leading-5 text-muted-foreground">Enter a username and password to start a temporary session. No email or account is needed.</p>
-        <label className="deka-login-field"><span>Username</span><input autoComplete="off" maxLength={24} value={loginUsername} onChange={event => setLoginUsername(event.target.value)} placeholder="Choose a username" required /></label>
-        <label className="deka-login-field"><span>Password</span><input autoComplete="new-password" type="password" value={loginPassword} onChange={event => setLoginPassword(event.target.value)} placeholder="Session password" required /></label>
+        <p className="text-xs leading-5 text-muted-foreground">Create a username and password or sign in. No real email address is required.</p>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => { setAccountMode("login"); setLoginError(""); }} className={`rounded-lg border px-3 py-2 text-xs ${accountMode === "login" ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground"}`}>Sign in</button>
+          <button type="button" onClick={() => { setAccountMode("register"); setLoginError(""); }} className={`rounded-lg border px-3 py-2 text-xs ${accountMode === "register" ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground"}`}>Create account</button>
+        </div>
+        <label className="deka-login-field"><span>Username</span><input autoComplete="username" maxLength={24} value={loginUsername} onChange={event => setLoginUsername(event.target.value)} placeholder="3–24 letters, numbers, . _ -" required /></label>
+        <label className="deka-login-field"><span>Password</span><input autoComplete={accountMode === "register" ? "new-password" : "current-password"} type="password" minLength={8} maxLength={128} value={loginPassword} onChange={event => setLoginPassword(event.target.value)} placeholder="At least 8 characters" required /></label>
         {loginError && <p role="alert" className="text-xs text-destructive">{loginError}</p>}
-        <button type="submit" className="deka-login-submit">Start session <ChevronRight className="h-4 w-4" /></button>
-        <p className="text-[10px] leading-4 text-muted-foreground">Your username and password stay in memory while this page is open. They are not saved or sent anywhere. This is a local screen lock, not secure account authentication.</p>
+        <button type="submit" disabled={accountBusy} className="deka-login-submit">{accountBusy ? "Please wait…" : accountMode === "register" ? "Create account" : "Sign in"} <ChevronRight className="h-4 w-4" /></button>
+        {!isDekaAccountsConfigured && <div className="rounded-lg border border-dashed p-3"><p className="text-xs font-semibold text-foreground">Cloud setup needed</p><p className="mt-1 text-[10px] leading-4 text-muted-foreground">Add the Supabase project URL and publishable key in deployment settings, then run the SQL setup guide. Until then, account creation and cloud saves cannot work.</p><button type="button" className="mt-2 text-xs text-primary underline" onClick={() => { const username = loginUsername.trim().slice(0,24); if (!username || !loginPassword) { setLoginError("Enter a username and password for a temporary session."); return; } setSessionUsername(username); setSessionPassword(loginPassword); setLoginUsername(""); setLoginPassword(""); setLoginError("Temporary session only: nothing syncs or persists for this account."); }}>Continue temporarily (not synced)</button></div>}
+        <p className="text-[10px] leading-4 text-muted-foreground">Cloud accounts use server-managed password hashing and separate account saves. Username-only accounts cannot use email-based password recovery.</p>
       </form>
     </main>
   );
