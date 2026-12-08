@@ -587,3 +587,75 @@
 .deka-login-submit:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
 @media(max-width:480px){.deka-login-screen{padding:16px}.deka-login-card{padding:23px 20px;border-radius:20px}}
 @media(prefers-reduced-motion:reduce){.deka-login-submit{transition:none}}
+
+
+/* DEKA OS Plus: clearer, larger icons and a more comfortable app launcher. */
+.desktop-icons {
+  grid-template-columns: repeat(3, 94px);
+  gap: 12px 10px;
+  max-height: calc(100% - 130px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--primary) 45%, transparent) transparent;
+}
+.desktop-icon {
+  gap: 8px;
+  min-height: 94px;
+  padding: 9px 5px;
+  font-size: 11px;
+  font-weight: 600;
+  text-shadow: 0 1px 6px #000;
+}
+.desktop-icon-art {
+  width: 62px;
+  height: 62px;
+  border-radius: 18px;
+  box-shadow: 0 10px 24px #0003, inset 0 1px #ffffff15;
+}
+.desktop-icon-art svg { width: 30px; height: 30px; stroke-width: 1.8; }
+.desktop-icon:hover .desktop-icon-art, .desktop-icon:focus-visible .desktop-icon-art {
+  border-color: color-mix(in oklab, var(--primary) 65%, var(--border));
+  box-shadow: 0 12px 30px #0004, 0 0 0 3px color-mix(in oklab, var(--primary) 14%, transparent);
+}
+.dock-button { width: 50px; height: 50px; border-radius: 14px; }
+.dock-button svg { width: 24px; height: 24px; stroke-width: 1.9; }
+.deka-dock { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--primary) 35%, transparent) transparent; }
+.launcher-app { gap: 12px; padding: 12px 10px; }
+.launcher-app-icon { width: 48px; height: 48px; border-radius: 14px; }
+.launcher-app-icon svg { width: 24px; height: 24px; }
+.deka-start-menu { max-height: min(76dvh, 720px); overflow-y: auto; }
+.deka-start-menu .grid.grid-cols-2.gap-2 { max-height: min(46dvh, 430px); overflow-y: auto; padding-right: 3px; }
+.deka-guest-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: color-mix(in oklab, var(--secondary) 45%, transparent);
+  padding: 11px 14px;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 700;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.deka-guest-button span { color: var(--muted-foreground); font-size: 10px; font-weight: 400; }
+.deka-guest-button:hover { border-color: var(--primary); background: color-mix(in oklab, var(--primary) 9%, var(--secondary)); }
+@media (max-width: 760px) {
+  .desktop-icons { grid-template-columns: repeat(2, 76px); gap: 7px 5px; max-height: calc(100% - 150px); }
+  .desktop-icon { min-height: 84px; padding: 6px 2px; font-size: 10px; }
+  .desktop-icon-art { width: 52px; height: 52px; border-radius: 15px; }
+  .desktop-icon-art svg { width: 26px; height: 26px; }
+  .deka-dock { justify-content: flex-start; max-width: calc(100% - 12px); }
+  .dock-button { width: 44px; height: 44px; }
+  .dock-button svg { width: 22px; height: 22px; }
+}
+@media (max-width: 420px) {
+  .desktop-icons { grid-template-columns: repeat(2, 68px); }
+  .desktop-icon-art { width: 48px; height: 48px; }
+  .deka-dock { gap: 3px; }
+  .dock-button { width: 40px; height: 42px; }
+  .dock-button svg { width: 20px; height: 20px; }
+}
