@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, File, FileImage, FileText, FolderOpen, HardDrive, Trash2, Upload } from "lucide-react";
+import { Download, File, FileImage, FileText, FolderOpen, HardDrive, Pencil, Trash2, Upload } from "lucide-react";
 
 type StoredFile = {
   id: string;
@@ -110,6 +110,18 @@ export function FilesApp() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const rename = async () => {
+    if (!selected) return;
+    const nextName = window.prompt("Rename file", selected.name)?.trim();
+    if (!nextName || nextName === selected.name) return;
+    if (nextName.length > 180 || /[\\\\/]/.test(nextName)) { setError("Choose a file name under 180 characters without slashes."); return; }
+    setError("");
+    try {
+      await withStore("readwrite", (store) => store.put({ ...selected, name: nextName } satisfies StoredFile));
+      await refresh();
+    } catch { setError("That file couldn't be renamed."); }
+  };
+
   const remove = async () => {
     if (!selected) return;
     try {
@@ -147,6 +159,7 @@ export function FilesApp() {
           <>
             <div className="flex items-center gap-3 border-b px-4 py-3">
               <div className="min-w-0 flex-1"><h3 className="truncate text-sm font-semibold text-foreground">{selected.name}</h3><p className="text-[11px] text-muted-foreground">{selected.type} · {formatSize(selected.size)}</p></div>
+              <button type="button" className="chrome-btn" onClick={() => void rename()} aria-label="Rename file" title="Rename file"><Pencil className="h-4 w-4" /></button>
               {isHtmlGame && <button type="button" className="rounded-md border px-2 py-1 text-xs text-foreground hover:bg-secondary" onClick={() => { if (htmlGameUrl) { URL.revokeObjectURL(htmlGameUrl); setHtmlGameUrl(""); } else if (selected) setHtmlGameUrl(URL.createObjectURL(selected.blob)); }}>{htmlGameUrl ? "Close game" : "Run HTML"}</button>}
               <button type="button" className="chrome-btn" onClick={download} aria-label="Download file"><Download className="h-4 w-4" /></button>
               <button type="button" className="chrome-btn" onClick={() => void remove()} aria-label="Delete file"><Trash2 className="h-4 w-4" /></button>
