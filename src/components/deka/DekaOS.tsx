@@ -52,7 +52,28 @@ const APPS: AppDefinition[] = [
   { id: "settings", name: "Settings", description: "Color, wallpaper, and motion", icon: Settings },
 ];
 
-const DESKTOP_STATUSES = ["I'm sowrry teach teach", "Suddap", "IM TUNG TUNG SAHERE"] as const;
+const DESKTOP_STATUSES = [
+  "I'm sowrry teach teach",
+  "Suddap",
+  "IM TUNG TUNG SAHERE",
+  "loading the loading",
+  "A chud is 1 letter away from chad, all that needs to change is U",
+  "System.exe has stopped having a normal day",
+  "Please wait while I wait",
+  "404: brain not found",
+  "The vibes are buffering",
+  "Certified desktop moment",
+  "I put the pro in procrastinate",
+  "Have you tried turning your thoughts off and on again?",
+  "Task failed successfully",
+  "Currently doing absolutely something",
+  "This status is status-ing",
+  "Windows? I barely know her",
+  "Loading... emotionally",
+  "No thoughts, just desktop",
+  "The computer is computer-ing",
+  "Everything is probably fine",
+] as const;
 
 const INITIAL_WINDOWS: Record<AppId, DesktopWindow> = {
   browser: { id: "browser", x: 180, y: 44, width: 960, height: 640, z: 20, open: false, minimized: false, maximized: false },
