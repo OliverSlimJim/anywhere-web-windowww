@@ -503,8 +503,10 @@
 .deka-status-widget {
   position: absolute;
   z-index: 2;
-  left: 24px;
-  bottom: 24px;
+  top: 24px;
+  right: 24px;
+  left: auto;
+  bottom: auto;
   display: flex;
   align-items: flex-start;
   gap: 11px;
@@ -547,15 +549,17 @@
 }
 @media (max-width: 760px) {
   .deka-status-widget {
-    left: 10px;
-    bottom: 12px;
+    top: 68px;
+    right: 10px;
+    left: auto;
+    bottom: auto;
     width: min(220px, calc(100% - 20px));
     padding: 10px 12px;
   }
   .deka-status-message { font-size: 12px; }
 }
 @media (max-width: 420px) {
-  .deka-status-widget { bottom: 10px; width: min(190px, calc(100% - 20px)); }
+  .deka-status-widget { top: 66px; width: min(190px, calc(100% - 20px)); }
   .deka-status-label { font-size: 8px; }
 }
 
@@ -568,7 +572,7 @@
 .deka-pet-caption{font-size:10px;color:var(--muted-foreground)}
 .deka-achievement-button{right:16px;bottom:18px;display:flex;align-items:center;gap:6px;border-radius:999px;padding:7px 10px;font-size:10px}
 .deka-chaos-toast{top:16px;right:16px;display:flex;align-items:center;gap:12px;max-width:min(340px,calc(100% - 32px));padding:12px 14px;border-radius:12px;font-size:12px;animation:deka-toast-in .25s ease-out}
-.deka-achievement-panel{right:16px;bottom:58px;width:min(270px,calc(100% - 32px));padding:14px;border-radius:14px}
+.deka-achievement-panel{right:16px;bottom:58px;width:min(320px,calc(100% - 32px));max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:14px;border-radius:14px;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
 @keyframes deka-toast-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
 .theme-vaporwave{--background:oklch(.13 .08 300);--card:oklch(.19 .09 300);--popover:oklch(.18 .1 300);--primary:oklch(.76 .22 330);--primary-foreground:oklch(.12 .06 300);--secondary:oklch(.22 .1 290);--muted:oklch(.2 .08 300);--border:oklch(.4 .14 315);--ring:oklch(.76 .22 330)}
 .theme-terminal{--background:oklch(.09 .04 145);--card:oklch(.13 .05 145);--popover:oklch(.14 .05 145);--primary:oklch(.82 .22 145);--primary-foreground:oklch(.1 .04 145);--secondary:oklch(.18 .06 145);--muted:oklch(.16 .05 145);--border:oklch(.35 .1 145);--ring:oklch(.82 .22 145)}
@@ -580,7 +584,7 @@
 .theme-swatch-terminal{background:linear-gradient(135deg,#07190c,#1f8b46,#a8ffb4)}
 .theme-swatch-horror{background:linear-gradient(135deg,#080808,#59151c,#c52636)}
 .theme-swatch-pixel{background:linear-gradient(135deg,#18203e,#4e5acb,#e9dd6b)}
-@media(max-width:760px){.deka-pet{left:auto;right:12px;bottom:78px;transform:none;padding:7px 9px}.deka-pet:hover{transform:translateY(-2px)}.deka-pet-caption{display:none}.deka-achievement-button{right:12px;bottom:16px}.deka-achievement-panel{right:12px;bottom:54px}}
+@media(max-width:760px){.deka-pet{left:auto;right:12px;bottom:78px;transform:none;padding:7px 9px}.deka-pet:hover{transform:translateY(-2px)}.deka-pet-caption{display:none}.deka-achievement-button{right:12px;bottom:16px}.deka-achievement-panel{right:12px;bottom:54px;max-height:calc(100dvh - 120px);width:min(320px,calc(100% - 24px))}}
 @media(prefers-reduced-motion:reduce){.deka-pet,.deka-chaos-toast{animation:none;transition:none}}
 
 
