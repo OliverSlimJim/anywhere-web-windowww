@@ -499,44 +499,40 @@
 }
 
 
-/* DEKA OS silly rotating desktop status */
+/* DEKA OS rotating status, integrated into the Welcome home widget */
 .deka-status-widget {
-  position: absolute;
-  z-index: 2;
-  left: 24px;
-  bottom: 100px;
+  position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 11px;
-  width: min(270px, calc(100% - 48px));
-  padding: 14px 16px;
-  border: 1px solid oklch(0.9 0.04 80 / 0.15);
-  border-radius: 16px;
-  background: oklch(0.08 0.025 260 / 0.74);
-  box-shadow: 0 14px 36px oklch(0 0 0 / 0.18);
-  backdrop-filter: blur(18px);
+  gap: 10px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 11px 12px;
+  border: 1px solid color-mix(in oklab, var(--border) 75%, transparent);
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--secondary) 45%, transparent);
 }
 .deka-status-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   flex: 0 0 auto;
   margin-top: 4px;
   border-radius: 50%;
   background: var(--primary);
-  box-shadow: 0 0 12px oklch(0.72 0.2 25 / 0.65);
+  box-shadow: 0 0 10px color-mix(in oklab, var(--primary) 60%, transparent);
 }
-.deka-status-copy { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
+.deka-status-copy { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
 .deka-status-label {
   color: var(--muted-foreground);
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.12em;
 }
 .deka-status-message {
   color: var(--foreground);
-  font-size: 13px;
-  font-weight: 650;
+  font-size: 12px;
+  font-weight: 600;
   line-height: 1.4;
   overflow-wrap: anywhere;
   animation: deka-status-pop 220ms ease-out;
@@ -546,16 +542,9 @@
   to { opacity: 1; transform: translateY(0); }
 }
 @media (max-width: 760px) {
-  .deka-status-widget {
-    left: 10px;
-    bottom: 76px;
-    width: min(220px, calc(100% - 20px));
-    padding: 10px 12px;
-  }
   .deka-status-message { font-size: 12px; }
 }
 @media (max-width: 420px) {
-  .deka-status-widget { bottom: 72px; width: min(190px, calc(100% - 20px)); }
   .deka-status-label { font-size: 8px; }
 }
 
