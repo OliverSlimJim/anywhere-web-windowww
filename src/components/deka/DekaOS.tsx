@@ -2,7 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AppWindow,
   Calculator,
+  CalendarDays,
   ChevronRight,
+  Code2,
+  Images,
+  Palette,
+  Activity,
   Clock3,
   FileText,
   FolderOpen,
@@ -27,6 +32,12 @@ import {
 
 import { Browser } from "@/components/browser/Browser";
 import { CalculatorApp } from "./apps/CalculatorApp";
+import { CalendarApp } from "./apps/CalendarApp";
+import { GalleryApp } from "./apps/GalleryApp";
+import { HtmlStudioApp } from "./apps/HtmlStudioApp";
+import { GameLibraryApp } from "./apps/GameLibraryApp";
+import { ThemeWorkshopApp } from "./apps/ThemeWorkshopApp";
+import { SystemMonitorApp } from "./apps/SystemMonitorApp";
 import { FilesApp } from "./apps/FilesApp";
 import { NotesApp } from "./apps/NotesApp";
 import { SettingsApp } from "./apps/SettingsApp";
@@ -57,6 +68,12 @@ const APPS: AppDefinition[] = [
   { id: "settings", name: "Settings", description: "Color, wallpaper, and motion", icon: Settings },
   { id: "arcade", name: "Arcade", description: "Mini-games and tiny adventures", icon: Gamepad2 },
   { id: "music", name: "Music", description: "Play audio files from your device", icon: Music },
+  { id: "calendar", name: "Calendar", description: "Browse dates in a local calendar", icon: CalendarDays },
+  { id: "gallery", name: "Gallery", description: "Preview images from your device", icon: Images },
+  { id: "html-studio", name: "HTML Studio", description: "Edit, preview, and download HTML", icon: Code2 },
+  { id: "game-library", name: "Game Library", description: "Run local HTML games safely", icon: Gamepad2 },
+  { id: "theme-workshop", name: "Theme Workshop", description: "Customize DEKA's look", icon: Palette },
+  { id: "system-monitor", name: "System Monitor", description: "Browser-safe system diagnostics", icon: Activity },
 ];
 
 const ACHIEVEMENTS = [
@@ -139,6 +156,12 @@ const INITIAL_WINDOWS: Record<AppId, DesktopWindow> = {
   settings: { id: "settings", x: 250, y: 60, width: 700, height: 580, z: 10, open: false, minimized: false, maximized: false },
   arcade: { id: "arcade", x: 180, y: 55, width: 760, height: 570, z: 10, open: false, minimized: false, maximized: false },
   music: { id: "music", x: 300, y: 90, width: 520, height: 420, z: 10, open: false, minimized: false, maximized: false },
+  calendar: { id: "calendar", x: 260, y: 70, width: 560, height: 570, z: 10, open: false, minimized: false, maximized: false },
+  gallery: { id: "gallery", x: 170, y: 50, width: 850, height: 620, z: 10, open: false, minimized: false, maximized: false },
+  "html-studio": { id: "html-studio", x: 100, y: 35, width: 1080, height: 680, z: 10, open: false, minimized: false, maximized: false },
+  "game-library": { id: "game-library", x: 170, y: 55, width: 900, height: 620, z: 10, open: false, minimized: false, maximized: false },
+  "theme-workshop": { id: "theme-workshop", x: 240, y: 60, width: 720, height: 600, z: 10, open: false, minimized: false, maximized: false },
+  "system-monitor": { id: "system-monitor", x: 260, y: 70, width: 700, height: 570, z: 10, open: false, minimized: false, maximized: false },
 };
 
 function fitWindow(windowState: DesktopWindow): DesktopWindow {
@@ -245,6 +268,7 @@ export function DekaOS() {
   const [preferences, setPreferences] = useState<DekaPreferences>(DEFAULT_PREFERENCES);
   const [preferencesReady, setPreferencesReady] = useState(false);
   const [sessionUsername, setSessionUsername] = useState("");
+  const [isGuest, setIsGuest] = useState(false);
   const [sessionPassword, setSessionPassword] = useState("");
   const [accountMode, setAccountMode] = useState<"login" | "register">("login");
   const [accountBusy, setAccountBusy] = useState(false);
@@ -373,7 +397,7 @@ export function DekaOS() {
     return () => window.clearInterval(timer);
   }, [chaosMode]);
 
-  useEffect(() => { if (!achievementsReady || accountIsCloud) return; try { localStorage.setItem("deka-achievements-v1", JSON.stringify(unlocked)); } catch { /* session-only fallback */ } }, [unlocked, achievementsReady, accountIsCloud]);
+  useEffect(() => { if (!achievementsReady || accountIsCloud || isGuest) return; try { localStorage.setItem("deka-achievements-v1", JSON.stringify(unlocked)); } catch { /* session-only fallback */ } }, [unlocked, achievementsReady, accountIsCloud, isGuest]);
   useEffect(() => {
     if (!cloudReady || !accountIsCloud || !sessionUsername || !isDekaAccountsConfigured) return;
     const timer = window.setTimeout(() => {
@@ -391,14 +415,14 @@ export function DekaOS() {
 
   useEffect(() => {
     if (!preferencesReady) return;
-    if (!accountIsCloud) try {
+    if (!accountIsCloud && !isGuest) try {
       localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ ...preferences, userName: DEFAULT_PREFERENCES.userName }));
     } catch {
       // The current session still reflects the selected appearance.
     }
     document.documentElement.dataset["dekaAccent"] = preferences.accent;
     document.documentElement.dataset["dekaMotion"] = preferences.reduceMotion ? "reduced" : "full";
-  }, [preferences, preferencesReady, accountIsCloud]);
+  }, [preferences, preferencesReady, accountIsCloud, isGuest]);
 
   const focusApp = useCallback((id: AppId) => {
     zRef.current += 1;
@@ -463,6 +487,12 @@ export function DekaOS() {
       case "settings": return <SettingsApp preferences={preferences} userName={sessionUsername} onChange={(next) => setPreferences({ ...next, userName: sessionUsername || "User" })} />;
       case "arcade": return <ArcadeApp />;
       case "music": return <MusicApp />;
+      case "calendar": return <CalendarApp />;
+      case "gallery": return <GalleryApp />;
+      case "html-studio": return <HtmlStudioApp />;
+      case "game-library": return <GameLibraryApp />;
+      case "theme-workshop": return <ThemeWorkshopApp preferences={preferences} onChange={next => setPreferences({ ...next, userName: sessionUsername || "Guest" })} />;
+      case "system-monitor": return <SystemMonitorApp />;
     }
   };
 
@@ -482,6 +512,7 @@ export function DekaOS() {
             ? await registerDekaAccount(loginUsername, loginPassword)
             : await loginDekaAccount(loginUsername, loginPassword);
           setSessionUsername(account.username);
+          setIsGuest(false);
           setAccountIsCloud(true);
           setSessionPassword("");
           setPreferences(normalizePreferences(account.data.preferences));
@@ -507,7 +538,9 @@ export function DekaOS() {
         <label className="deka-login-field"><span>Password</span><input autoComplete={accountMode === "register" ? "new-password" : "current-password"} type="password" minLength={8} maxLength={128} value={loginPassword} onChange={event => setLoginPassword(event.target.value)} placeholder="At least 8 characters" required /></label>
         {loginError && <p role="alert" className="text-xs text-destructive">{loginError}</p>}
         <button type="submit" disabled={accountBusy} className="deka-login-submit">{accountBusy ? "Please wait…" : accountMode === "register" ? "Create account" : "Sign in"} <ChevronRight className="h-4 w-4" /></button>
-        
+        <div className="flex items-center gap-3 py-1 text-[10px] uppercase tracking-wider text-muted-foreground"><span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" /></div>
+        <button type="button" className="deka-guest-button" onClick={() => { setSessionUsername("Guest"); setIsGuest(true); setAccountIsCloud(false); setSessionPassword(""); setPreferences({ ...DEFAULT_PREFERENCES, userName: "Guest" }); setUnlocked([]); setCloudReady(true); setLoginError(""); setLoginUsername(""); setLoginPassword(""); setLocked(false); setBooting(false); }}>Continue as Guest <span>Use DEKA without an account</span></button>
+        <p className="text-[10px] leading-4 text-muted-foreground">Guest sessions are not cloud-synced. Your guest settings and achievements are not saved; local app files may remain in this browser.</p>
         <p className="text-[10px] leading-4 text-muted-foreground">Cloud accounts use server-managed password hashing and separate account saves. Username-only accounts cannot use email-based password recovery.</p>
       </form>
     </main>
@@ -572,7 +605,7 @@ export function DekaOS() {
         <section className="deka-start-menu" aria-label="DEKA app launcher">
           <div className="mb-4 flex items-center gap-3">
             <div className="deka-avatar">{sessionUsername.charAt(0).toUpperCase() || "D"}</div>
-            <div><p className="text-sm font-semibold text-foreground">{sessionUsername}</p><p className="text-[10px] text-muted-foreground">Temporary session · not saved</p></div>
+            <div><p className="text-sm font-semibold text-foreground">{sessionUsername}</p><p className="text-[10px] text-muted-foreground">{isGuest ? "Guest session · not cloud-synced" : accountIsCloud ? "Cloud account · synced" : "Temporary session · local only"}</p></div>
             <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-2 py-1 font-mono text-[9px] text-primary">OS 1.0</span>
           </div>
           <label className="launcher-search"><Search className="h-4 w-4 text-muted-foreground" /><input autoFocus value={launcherQuery} onChange={(event) => setLauncherQuery(event.target.value)} placeholder="Find an app…" aria-label="Find an app" className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground" /></label>
@@ -588,7 +621,7 @@ export function DekaOS() {
           {!filteredApps.length && <p className="py-8 text-center text-xs text-muted-foreground">No apps match “{launcherQuery}”.</p>}
           <div className="mt-4 flex items-center justify-between border-t pt-3">
             <span className="text-[10px] text-muted-foreground">Made for exploring</span>
-            <div className="flex items-center gap-1"><button type="button" onClick={() => { setLocked(true); setUnlockPassword(""); setUnlockError(""); setStartOpen(false); }} className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><LockKeyhole className="h-3.5 w-3.5" /> Lock</button><button type="button" onClick={() => { logoutDekaAccount(); setSessionUsername(""); setAccountIsCloud(false); setSessionPassword(""); setPreferences(DEFAULT_PREFERENCES); setUnlocked([]); setCloudReady(false); setLocked(false); setStartOpen(false); setQuickOpen(false); setWindows(INITIAL_WINDOWS); }} className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><Power className="h-3.5 w-3.5" /> Sign out</button></div>
+            <div className="flex items-center gap-1"><button type="button" onClick={() => { setLocked(true); setUnlockPassword(""); setUnlockError(""); setStartOpen(false); }} className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><LockKeyhole className="h-3.5 w-3.5" /> Lock</button><button type="button" onClick={() => { logoutDekaAccount(); setSessionUsername(""); setIsGuest(false); setAccountIsCloud(false); setSessionPassword(""); setPreferences(DEFAULT_PREFERENCES); setUnlocked([]); setCloudReady(false); setLocked(false); setStartOpen(false); setQuickOpen(false); setWindows(INITIAL_WINDOWS); }} className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><Power className="h-3.5 w-3.5" /> Sign out</button></div>
           </div>
         </section>
       )}
@@ -604,7 +637,7 @@ export function DekaOS() {
             <button type="button" className="quick-setting" onClick={() => setAchievementOpen(v => !v)}><Trophy className="h-4 w-4" /><span>Badges</span><span className="text-[9px] opacity-70">{unlocked.length}</span></button>
           </div>
           <div className="mt-3 rounded-xl border bg-secondary/50 p-3"><div className="flex items-center gap-2 text-xs text-foreground">{online ? <Wifi className="h-3.5 w-3.5 text-chart-4" /> : <WifiOff className="h-3.5 w-3.5 text-destructive" />}{online ? "Network available" : "You’re offline"}</div><p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">Notes, Files, Calculator, and Terminal still work offline.</p></div>
-          <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" onClick={() => { setLocked(true); setUnlockPassword(""); setUnlockError(""); setQuickOpen(false); }} className="flex items-center justify-between rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><span className="flex items-center gap-2"><LockKeyhole className="h-3.5 w-3.5" /> Lock</span><ChevronRight className="h-3.5 w-3.5" /></button><button type="button" onClick={() => { logoutDekaAccount(); setSessionUsername(""); setAccountIsCloud(false); setSessionPassword(""); setPreferences(DEFAULT_PREFERENCES); setUnlocked([]); setCloudReady(false); setLocked(false); setQuickOpen(false); setWindows(INITIAL_WINDOWS); }} className="flex items-center justify-between rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><span className="flex items-center gap-2"><Power className="h-3.5 w-3.5" /> Sign out</span></button></div>
+          <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" onClick={() => { setLocked(true); setUnlockPassword(""); setUnlockError(""); setQuickOpen(false); }} className="flex items-center justify-between rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><span className="flex items-center gap-2"><LockKeyhole className="h-3.5 w-3.5" /> Lock</span><ChevronRight className="h-3.5 w-3.5" /></button><button type="button" onClick={() => { logoutDekaAccount(); setSessionUsername(""); setIsGuest(false); setAccountIsCloud(false); setSessionPassword(""); setPreferences(DEFAULT_PREFERENCES); setUnlocked([]); setCloudReady(false); setLocked(false); setQuickOpen(false); setWindows(INITIAL_WINDOWS); }} className="flex items-center justify-between rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><span className="flex items-center gap-2"><Power className="h-3.5 w-3.5" /> Sign out</span></button></div>
         </section>
       )}
 
@@ -626,12 +659,12 @@ export function DekaOS() {
 
       {locked && (
         <div className="deka-lock-screen">
-          <form className="deka-login-card" onSubmit={async event => { event.preventDefault(); if (sessionPassword) { if (unlockPassword === sessionPassword) { setLocked(false); setUnlockPassword(""); setUnlockError(""); } else setUnlockError("That password does not match this session."); return; } try { await loginDekaAccount(sessionUsername, unlockPassword); setLocked(false); setUnlockPassword(""); setUnlockError(""); } catch (error) { setUnlockError(error instanceof Error ? error.message : "That password did not match."); } }}>
+          <form className="deka-login-card" onSubmit={async event => { event.preventDefault(); if (isGuest) { setLocked(false); setUnlockPassword(""); setUnlockError(""); return; } if (sessionPassword) { if (unlockPassword === sessionPassword) { setLocked(false); setUnlockPassword(""); setUnlockError(""); } else setUnlockError("That password does not match this session."); return; } try { await loginDekaAccount(sessionUsername, unlockPassword); setLocked(false); setUnlockPassword(""); setUnlockError(""); } catch (error) { setUnlockError(error instanceof Error ? error.message : "That password did not match."); } }}>
             <span className="deka-login-mark">D</span><p className="text-xs text-muted-foreground">Signed in as</p><h2 className="font-display text-2xl font-semibold text-foreground">{sessionUsername}</h2>
-            <label className="deka-login-field"><span>Password to unlock</span><input autoComplete="off" type="password" value={unlockPassword} onChange={event => setUnlockPassword(event.target.value)} required /></label>
+            {!isGuest && <label className="deka-login-field"><span>Password to unlock</span><input autoComplete="off" type="password" value={unlockPassword} onChange={event => setUnlockPassword(event.target.value)} required /></label>}
             {unlockError && <p role="alert" className="text-xs text-destructive">{unlockError}</p>}
-            <button type="submit" className="deka-login-submit">Unlock desktop <ChevronRight className="h-4 w-4" /></button>
-            <button type="button" onClick={() => { logoutDekaAccount(); setSessionUsername(""); setAccountIsCloud(false); setSessionPassword(""); setPreferences(DEFAULT_PREFERENCES); setUnlocked([]); setCloudReady(false); setLocked(false); setUnlockPassword(""); setWindows(INITIAL_WINDOWS); }} className="text-xs text-muted-foreground underline">Sign out instead</button>
+            <button type="submit" className="deka-login-submit">{isGuest ? "Return to guest desktop" : "Unlock desktop"} <ChevronRight className="h-4 w-4" /></button>
+            <button type="button" onClick={() => { logoutDekaAccount(); setSessionUsername(""); setIsGuest(false); setAccountIsCloud(false); setSessionPassword(""); setPreferences(DEFAULT_PREFERENCES); setUnlocked([]); setCloudReady(false); setLocked(false); setUnlockPassword(""); setWindows(INITIAL_WINDOWS); }} className="text-xs text-muted-foreground underline">Sign out instead</button>
           </form>
         </div>
       )}
