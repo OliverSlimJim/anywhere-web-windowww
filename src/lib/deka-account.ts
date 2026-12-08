@@ -1,3 +1,5 @@
+import { registerDekaAccountOnServer } from "./deka-account-server";
+
 type SupabaseSession = {
   access_token: string;
   refresh_token: string;
@@ -136,30 +138,14 @@ export async function restoreDekaAccount(): Promise<{ username: string; data: De
 export async function registerDekaAccount(username: string, password: string): Promise<{ username: string; data: DekaCloudData }> {
   const key = validateCredentials(username, password);
   const displayName = username.trim();
-  const session = await authRequest("signup", {
-    email: usernameEmail(key),
-    password,
-    data: { username: displayName },
+  const result = await registerDekaAccountOnServer({
+    data: { username: displayName, password },
   });
+  const session = result.session as SupabaseSession;
   if (!session.access_token || !session.user?.id) {
-    throw new Error("Supabase didn't start a session. In Supabase Auth settings, turn off email confirmation for this username-only setup.");
+    throw new Error("Account created, but sign-in did not finish. Please try signing in.");
   }
-  const stored = storeSession(session, displayName);
-  try {
-    await apiRequest("deka_profiles", stored, {
-      method: "POST",
-      headers: { prefer: "return=minimal" },
-      body: JSON.stringify({
-        user_id: session.user.id,
-        username: displayName,
-        username_key: key,
-        saved_data: {},
-      }),
-    });
-  } catch (error) {
-    clearStoredSession();
-    throw error;
-  }
+  storeSession(session, displayName);
   return { username: displayName, data: {} };
 }
 
