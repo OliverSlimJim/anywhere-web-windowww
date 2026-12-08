@@ -1,4 +1,4 @@
-export type AppId = "browser" | "notes" | "files" | "terminal" | "calculator" | "settings";
+export type AppId = "browser" | "notes" | "files" | "terminal" | "calculator" | "settings" | "arcade" | "music";
 export type AccentName = "cranberry" | "evergreen" | "gold";
 export type WallpaperName = "aurora" | "grid" | "solstice";
 
