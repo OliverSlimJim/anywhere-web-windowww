@@ -30,7 +30,7 @@ export function SettingsApp({ preferences, onChange }: { preferences: DekaPrefer
           <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/15 text-primary"><Sparkles className="h-5 w-5" /></span>
           <div>
             <h2 className="font-display text-xl font-semibold text-foreground">Make DEKA yours</h2>
-            <p className="text-xs text-muted-foreground">Personalization saves automatically on this device.</p>
+            <p className="text-xs text-muted-foreground">Signed-in accounts sync appearance across devices; temporary sessions save locally.</p>
           </div>
         </div>
 
