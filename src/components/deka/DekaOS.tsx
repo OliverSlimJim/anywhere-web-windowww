@@ -342,6 +342,18 @@ export function DekaOS() {
 
   useEffect(() => {
     if (!preferencesReady) return;
+    if (preferences.theme === "horror") unlock("theme-horror");
+    if (preferences.theme === "pixel") unlock("theme-pixel");
+  }, [preferences.theme, preferencesReady]);
+
+  useEffect(() => {
+    if (!chaosMode) return;
+    const timer = window.setTimeout(() => unlock("chaos-legend"), 30000);
+    return () => window.clearTimeout(timer);
+  }, [chaosMode]);
+
+  useEffect(() => {
+    if (!preferencesReady) return;
     const hour = new Date().getHours();
     if (hour >= 22 || hour < 4) unlock("night-owl");
     if (hour >= 5 && hour < 8) unlock("early-bird");
@@ -391,12 +403,10 @@ export function DekaOS() {
   const openApp = useCallback((id: AppId) => {
     unlock("first-app");
     unlock(id === "arcade" ? "arcade-open" : `app-${id}`);
-    setOpenedApps(current => {
-      const next = current.includes(id) ? current : [...current, id];
-      if (next.length >= 4) unlock("app-count-4");
-      if (next.length >= APPS.length) { unlock("app-count-8"); unlock("all-apps"); }
-      return next;
-    });
+    const nextOpenedApps = openedApps.includes(id) ? openedApps : [...openedApps, id];
+    setOpenedApps(nextOpenedApps);
+    if (nextOpenedApps.length >= 4) unlock("app-count-4");
+    if (nextOpenedApps.length >= APPS.length) { unlock("app-count-8"); unlock("all-apps"); }
     zRef.current += 1;
     const z = zRef.current;
     setActiveApp(id);
@@ -404,7 +414,7 @@ export function DekaOS() {
     setStartOpen(false);
     setQuickOpen(false);
     setLauncherQuery("");
-  }, [unlocked]);
+  }, [unlocked, openedApps]);
 
   const updateWindow = (id: AppId, patch: Partial<DesktopWindow>) => {
     setWindows((current) => ({ ...current, [id]: { ...current[id], ...patch } }));
