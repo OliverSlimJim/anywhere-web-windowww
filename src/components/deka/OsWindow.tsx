@@ -91,7 +91,16 @@ export function OsWindow({
   };
 
   const end = (event: PointerEvent<HTMLElement>) => {
-    if (gesture.current?.pointerId !== event.pointerId) return;
+    const current = gesture.current;
+    if (current?.pointerId !== event.pointerId) return;
+    if (current.kind === "drag") {
+      const desktop = frameRef.current?.parentElement;
+      const width = desktop?.clientWidth ?? window.innerWidth;
+      const height = desktop?.clientHeight ?? window.innerHeight - 96;
+      if (state.x <= 18) onChange({ x: 8, y: 8, width: Math.max(320, width / 2 - 12), height: height - 16, maximized: false });
+      else if (state.x + state.width >= width - 18) onChange({ x: width / 2 + 4, y: 8, width: Math.max(320, width / 2 - 12), height: height - 16, maximized: false });
+      else if (state.y <= 4) onChange({ maximized: true });
+    }
     gesture.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
