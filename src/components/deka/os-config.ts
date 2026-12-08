@@ -1,11 +1,13 @@
 export type AppId = "browser" | "notes" | "files" | "terminal" | "calculator" | "settings" | "arcade" | "music";
 export type AccentName = "cranberry" | "evergreen" | "gold";
 export type WallpaperName = "aurora" | "grid" | "solstice";
+export type ThemeName = "classic" | "vaporwave" | "terminal" | "horror" | "pixel";
 
 export type DekaPreferences = {
   userName: string;
   accent: AccentName;
   wallpaper: WallpaperName;
+  theme: ThemeName;
   snow: boolean;
   reduceMotion: boolean;
 };
@@ -14,7 +16,8 @@ export const DEFAULT_PREFERENCES: DekaPreferences = {
   userName: "Maxwell",
   accent: "cranberry",
   wallpaper: "aurora",
-  snow: true,
+  theme: "classic",
+  snow: true;
   reduceMotion: false,
 };
 
@@ -27,6 +30,7 @@ export function normalizePreferences(value: unknown): DekaPreferences {
     userName: typeof candidate.userName === "string" && candidate.userName.trim() ? candidate.userName.slice(0, 24) : DEFAULT_PREFERENCES.userName,
     accent: candidate.accent === "evergreen" || candidate.accent === "gold" ? candidate.accent : "cranberry",
     wallpaper: candidate.wallpaper === "grid" || candidate.wallpaper === "solstice" ? candidate.wallpaper : "aurora",
+    theme: candidate.theme === "vaporwave" || candidate.theme === "terminal" || candidate.theme === "horror" || candidate.theme === "pixel" ? candidate.theme : "classic",
     snow: typeof candidate.snow === "boolean" ? candidate.snow : true,
     reduceMotion: typeof candidate.reduceMotion === "boolean" ? candidate.reduceMotion : false,
   };
