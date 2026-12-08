@@ -22,7 +22,7 @@ const wallpapers: Array<{ id: WallpaperName; label: string }> = [
   { id: "solstice", label: "Solstice" },
 ];
 
-export function SettingsApp({ preferences, onChange }: { preferences: DekaPreferences; onChange: (next: DekaPreferences) => void }) {
+export function SettingsApp({ preferences, userName, onChange }: { preferences: DekaPreferences; userName: string; onChange: (next: DekaPreferences) => void }) {
   return (
     <div className="h-full overflow-y-auto bg-background p-5 sm:p-7">
       <div className="mx-auto max-w-2xl">
@@ -39,12 +39,12 @@ export function SettingsApp({ preferences, onChange }: { preferences: DekaPrefer
           <label className="mt-3 block text-xs font-medium text-muted-foreground" htmlFor="deka-user-name">Display name</label>
           <input
             id="deka-user-name"
-            value={preferences.userName}
-            maxLength={24}
-            onChange={(event) => onChange({ ...preferences, userName: event.target.value })}
-            onBlur={() => { if (!preferences.userName.trim()) onChange({ ...preferences, userName: DEFAULT_PREFERENCES.userName }); }}
-            className="mt-2 w-full rounded-lg border bg-secondary px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
+            value={userName || "User"}
+            readOnly
+            aria-describedby="deka-user-name-help"
+            className="mt-2 w-full rounded-lg border bg-secondary px-3 py-2 text-sm text-foreground outline-none"
           />
+          <p id="deka-user-name-help" className="mt-2 text-[11px] text-muted-foreground">Your display name is your DEKA username.</p>
         </section>
 
         <section className="settings-section">
