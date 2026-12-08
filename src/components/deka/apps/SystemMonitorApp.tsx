@@ -20,7 +20,8 @@ export function SystemMonitorApp() {
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
     const timer = window.setInterval(() => setClock(new Date()), 1000);
-    void navigator.storage?.estimate?.().then(value => setStorage({ usage: value.usage, quota: value.quota })).catch(() => undefined);
+    const storageManager = navigator.storage;
+    if (storageManager?.estimate) void storageManager.estimate().then(value => setStorage({ usage: value.usage, quota: value.quota })).catch(() => undefined);
     return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); window.clearInterval(timer); };
   }, []);
   const memory = (performance as MemoryPerformance).memory;
