@@ -65,10 +65,13 @@ export function FilesApp() {
   }, []);
 
   const selected = files.find((file) => file.id === selectedId);
-  const isHtmlGame = Boolean(selected && /\\.html?$/i.test(selected.name));
+  const isHtmlGame = Boolean(selected && /\.html?$/i.test(selected.name));
   const visibleFiles = files.filter(file => file.name.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b) => sortBy === "name" ? a.name.localeCompare(b.name) : sortBy === "size" ? b.size-a.size : b.added-a.added);
 
+  useEffect(() => () => { if (htmlGameUrl) URL.revokeObjectURL(htmlGameUrl); }, [htmlGameUrl]);
+
   useEffect(() => {
+    setHtmlGameUrl("");
     setPreviewUrl("");
     setTextPreview("");
     if (!selected) return;
