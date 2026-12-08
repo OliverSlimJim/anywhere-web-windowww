@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Images, Upload, X } from "lucide-react";
 
 type GalleryImage = { id: string; name: string; url: string };
@@ -6,7 +6,9 @@ type GalleryImage = { id: string; name: string; url: string };
 export function GalleryApp() {
   const [images, setImages] = useState<GalleryImage[]>([]);
   const [active, setActive] = useState<string>("");
-  useEffect(() => () => images.forEach(image => URL.revokeObjectURL(image.url)), [images]);
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
+  useEffect(() => () => imagesRef.current.forEach(image => URL.revokeObjectURL(image.url)), []);
   const addImages = (files: FileList | null) => {
     if (!files?.length) return;
     const next = Array.from(files).filter(file => file.type.startsWith("image/")).map(file => ({ id: crypto.randomUUID(), name: file.name, url: URL.createObjectURL(file) }));
