@@ -10,6 +10,10 @@ import {
   Grid2X2,
   LockKeyhole,
   Power,
+  Gamepad2,
+  Music,
+  Trophy,
+  X,
   Search,
   Settings,
   SlidersHorizontal,
@@ -50,6 +54,8 @@ const APPS: AppDefinition[] = [
   { id: "terminal", name: "Terminal", description: "A tiny command line for DEKA", icon: TerminalSquare },
   { id: "calculator", name: "Calculator", description: "Quick math, no distractions", icon: Calculator },
   { id: "settings", name: "Settings", description: "Color, wallpaper, and motion", icon: Settings },
+  { id: "arcade", name: "Arcade", description: "Mini-games and tiny adventures", icon: Gamepad2 },
+  { id: "music", name: "Music", description: "Play audio files from your device", icon: Music },
 ];
 
 const DESKTOP_STATUSES = [
@@ -82,6 +88,8 @@ const INITIAL_WINDOWS: Record<AppId, DesktopWindow> = {
   terminal: { id: "terminal", x: 290, y: 100, width: 680, height: 440, z: 10, open: false, minimized: false, maximized: false },
   calculator: { id: "calculator", x: 350, y: 70, width: 360, height: 540, z: 10, open: false, minimized: false, maximized: false },
   settings: { id: "settings", x: 250, y: 60, width: 700, height: 580, z: 10, open: false, minimized: false, maximized: false },
+  arcade: { id: "arcade", x: 180, y: 55, width: 760, height: 570, z: 10, open: false, minimized: false, maximized: false },
+  music: { id: "music", x: 300, y: 90, width: 520, height: 420, z: 10, open: false, minimized: false, maximized: false },
 };
 
 function fitWindow(windowState: DesktopWindow): DesktopWindow {
@@ -144,6 +152,23 @@ function DesktopSummary({ time, userName }: { time: Date | null; userName: strin
   );
 }
 
+
+function ArcadeApp() {
+  const [clicks, setClicks] = useState(0);
+  const [revealed, setRevealed] = useState<number[]>([]);
+  const [story, setStory] = useState(0);
+  const mines = [2, 7, 11, 14];
+  const storyLines = ["You find a tiny door under the DEKA desktop. It opens by itself.", "A hallway stretches behind it. Your desktop clock is ticking backwards.", "A sticky note says: YOU CAN LEAVE. The door is right behind you.", "You return to the desktop. A new achievement quietly appears: CURIOUS."];
+  return <div className="h-full overflow-y-auto bg-background p-5 text-foreground"><div className="mb-5"><h2 className="font-display text-xl font-semibold">DEKA Arcade</h2><p className="text-xs text-muted-foreground">Tiny games. Zero high scores sent anywhere.</p></div><div className="grid gap-4 md:grid-cols-2"><section className="rounded-xl border bg-card p-4"><h3 className="font-semibold">Button Goblin</h3><p className="my-2 text-xs text-muted-foreground">Click to feed the goblin. It is very easy to impress.</p><div className="mb-3 text-3xl font-bold tabular-nums">{clicks} snacks</div><button type="button" onClick={() => setClicks(n => n + 1)} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Feed goblin +1</button></section><section className="rounded-xl border bg-card p-4"><h3 className="font-semibold">Mini Mines</h3><p className="my-2 text-xs text-muted-foreground">Reveal a tile. Avoid the hidden mines.</p><div className="grid grid-cols-5 gap-1.5">{Array.from({length:20},(_,i)=><button type="button" key={i} onClick={() => setRevealed(old => old.includes(i) ? old : [...old,i])} className="aspect-square rounded-md border bg-secondary text-sm hover:border-primary" aria-label={revealed.includes(i) ? (mines.includes(i) ? "Mine" : "Safe tile") : "Hidden tile"}>{revealed.includes(i) ? (mines.includes(i) ? "💣" : "·") : "?"}</button>)}</div>{revealed.some(i => mines.includes(i)) && <button type="button" onClick={() => setRevealed([])} className="mt-3 text-xs text-primary underline">Boom! Reset board</button>}</section><section className="rounded-xl border bg-card p-4 md:col-span-2"><h3 className="font-semibold">Tiny Horror: The Door</h3><p className="my-2 text-xs leading-5 text-muted-foreground">{storyLines[story]}</p><button type="button" onClick={() => setStory(n => n >= storyLines.length-1 ? 0 : n+1)} className="rounded-lg border px-3 py-2 text-xs hover:bg-secondary">{story >= storyLines.length-1 ? "Play again" : "Continue…"}</button></section></div></div>;
+}
+
+function MusicApp() {
+  const [url, setUrl] = useState("");
+  const [name, setName] = useState("");
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  return <div className="flex h-full flex-col items-center justify-center gap-4 bg-background p-6 text-center text-foreground"><div className="grid h-20 w-20 place-items-center rounded-2xl bg-primary/15 text-primary"><Music className="h-9 w-9" /></div><div><h2 className="font-display text-lg font-semibold">DEKA Music</h2><p className="mt-1 max-w-sm text-xs text-muted-foreground">Choose an audio file from your device. It plays locally in this window.</p></div><label className="cursor-pointer rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Choose audio file<input className="sr-only" type="file" accept="audio/*" onChange={e => { const file=e.target.files?.[0]; if(file){if(url)URL.revokeObjectURL(url);setUrl(URL.createObjectURL(file));setName(file.name);}}} /></label>{name && <p className="max-w-full truncate text-xs text-muted-foreground">{name}</p>}{url && <audio src={url} controls className="w-full max-w-md" />}<p className="text-[10px] text-muted-foreground">Browser-supported audio formats only. Files are not uploaded.</p></div>;
+}
+
 export function DekaOS() {
   const [windows, setWindows] = useState<Record<AppId, DesktopWindow>>(INITIAL_WINDOWS);
   const [activeApp, setActiveApp] = useState<AppId>("browser");
@@ -157,6 +182,11 @@ export function DekaOS() {
   const [time, setTime] = useState<Date | null>(null);
   const [statusIndex, setStatusIndex] = useState(0);
   const [online, setOnline] = useState(true);
+  const [chaosMode, setChaosMode] = useState(false);
+  const [chaosMessage, setChaosMessage] = useState("");
+  const [petMood, setPetMood] = useState("hi");
+  const [achievementOpen, setAchievementOpen] = useState(false);
+  const [unlocked, setUnlocked] = useState<string[]>([]);
   const zRef = useRef(21);
 
   useEffect(() => {
@@ -168,6 +198,7 @@ export function DekaOS() {
       // Defaults keep the desktop usable when storage is restricted.
     }
     setPreferencesReady(true);
+    try { setUnlocked(JSON.parse(localStorage.getItem("deka-achievements-v1") || "[]")); } catch { setUnlocked([]); }
     setTime(new Date());
     setOnline(navigator.onLine);
 
@@ -197,11 +228,19 @@ export function DekaOS() {
   }, []);
 
   useEffect(() => {
-    const statusTimer = window.setInterval(() => {
-      setStatusIndex((current) => (current + 1) % DESKTOP_STATUSES.length);
-    }, 4500);
+    const statusTimer = window.setInterval(() => setStatusIndex(current => (current + 1) % DESKTOP_STATUSES.length), chaosMode ? 2200 : 4500);
     return () => window.clearInterval(statusTimer);
-  }, []);
+  }, [chaosMode]);
+
+  useEffect(() => {
+    if (!chaosMode) { setChaosMessage(""); return; }
+    const jokes = ["The calculator has requested a snack.", "System status: mildly bewildered.", "The desktop council is in session.", "A tiny goblin has moved your pixels.", "Please remain calm. The wallpaper is thinking."];
+    const timer = window.setInterval(() => setChaosMessage(jokes[Math.floor(Math.random() * jokes.length)]), 18000);
+    return () => window.clearInterval(timer);
+  }, [chaosMode]);
+
+  useEffect(() => { try { localStorage.setItem("deka-achievements-v1", JSON.stringify(unlocked)); } catch { /* session-only fallback */ } }, [unlocked]);
+  const unlock = (id: string) => setUnlocked(current => current.includes(id) ? current : [...current, id]);
 
   useEffect(() => {
     if (!preferencesReady) return;
@@ -222,6 +261,7 @@ export function DekaOS() {
   }, []);
 
   const openApp = useCallback((id: AppId) => {
+    setUnlocked(current => current.includes(id === "arcade" ? "arcade-open" : "first-app") ? current : [...current, id === "arcade" ? "arcade-open" : "first-app"]);
     zRef.current += 1;
     const z = zRef.current;
     setActiveApp(id);
@@ -269,6 +309,8 @@ export function DekaOS() {
       case "terminal": return <TerminalApp userName={preferences.userName} onOpenApp={openApp} />;
       case "calculator": return <CalculatorApp />;
       case "settings": return <SettingsApp preferences={preferences} onChange={setPreferences} />;
+      case "arcade": return <ArcadeApp />;
+      case "music": return <MusicApp />;
     }
   };
 
@@ -300,6 +342,10 @@ export function DekaOS() {
           ))}
         </div>
         <DesktopSummary time={time} userName={preferences.userName} />
+        <button type="button" className="deka-pet" onClick={() => { setPetMood(m => m === "hi" ? "nom" : m === "nom" ? "zoom" : "hi"); unlock("pet-friend"); }} aria-label="Pet the desktop creature" title="Click your desktop pet"><span className="deka-pet-face">{petMood === "nom" ? "◕ᴗ◕" : petMood === "zoom" ? "≧▽≦" : "•ᴗ•"}</span><span className="deka-pet-caption">{petMood === "nom" ? "nom nom" : petMood === "zoom" ? "ZOOM" : "hi :)"}</span></button>
+        <button type="button" className="deka-achievement-button" onClick={() => setAchievementOpen(v => !v)} aria-label="View achievements"><Trophy className="h-3.5 w-3.5" /> {unlocked.length} badges</button>
+        {chaosMessage && chaosMode && <aside className="deka-chaos-toast" role="status"><span>{chaosMessage}</span><button type="button" onClick={() => setChaosMessage("")} aria-label="Dismiss notification"><X className="h-3 w-3" /></button></aside>}
+        {achievementOpen && <aside className="deka-achievement-panel"><div className="flex items-center justify-between"><strong className="text-xs">Achievement shelf</strong><button type="button" onClick={() => setAchievementOpen(false)} aria-label="Close achievements"><X className="h-3.5 w-3.5" /></button></div><p className="my-2 text-[10px] text-muted-foreground">Unlock a few by exploring DEKA.</p>{[{id:"first-app",name:"App Explorer"},{id:"pet-friend",name:"Pet Friend"},{id:"arcade-open",name:"Arcade Rookie"},{id:"chaos-on",name:"Chaos Unleashed"}].map(a => <div key={a.id} className="flex items-center gap-2 border-t py-2 text-xs"><Trophy className={"h-3.5 w-3.5 " + (unlocked.includes(a.id) ? "text-primary" : "text-muted-foreground")} />{a.name}<span className="ml-auto text-[10px] text-muted-foreground">{unlocked.includes(a.id) ? "Unlocked" : "Locked"}</span></div>)}</aside>
         <aside className="deka-status-widget" aria-label="Desktop status message" aria-live="polite">
           <span className="deka-status-dot" aria-hidden="true" />
           <div className="deka-status-copy">
@@ -361,6 +407,8 @@ export function DekaOS() {
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button type="button" className={`quick-setting ${preferences.snow ? "quick-setting-on" : ""}`} onClick={() => setPreferences((current) => ({ ...current, snow: !current.snow }))}><Snowflake className="h-4 w-4" /><span>Snow</span><span className="text-[9px] opacity-70">{preferences.snow ? "On" : "Off"}</span></button>
             <button type="button" className={`quick-setting ${preferences.reduceMotion ? "quick-setting-on" : ""}`} onClick={() => setPreferences((current) => ({ ...current, reduceMotion: !current.reduceMotion }))}><Sparkles className="h-4 w-4" /><span>Motion</span><span className="text-[9px] opacity-70">{preferences.reduceMotion ? "Reduced" : "Full"}</span></button>
+            <button type="button" className={"quick-setting " + (chaosMode ? "quick-setting-on" : "")} onClick={() => { setChaosMode(v => !v); if (!chaosMode) setUnlocked(current => current.includes("chaos-on") ? current : [...current,"chaos-on"]); }}><Sparkles className="h-4 w-4" /><span>Chaos</span><span className="text-[9px] opacity-70">{chaosMode ? "On" : "Off"}</span></button>
+            <button type="button" className="quick-setting" onClick={() => setAchievementOpen(v => !v)}><Trophy className="h-4 w-4" /><span>Badges</span><span className="text-[9px] opacity-70">{unlocked.length}</span></button>
           </div>
           <div className="mt-3 rounded-xl border bg-secondary/50 p-3"><div className="flex items-center gap-2 text-xs text-foreground">{online ? <Wifi className="h-3.5 w-3.5 text-chart-4" /> : <WifiOff className="h-3.5 w-3.5 text-destructive" />}{online ? "Network available" : "You’re offline"}</div><p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">Notes, Files, Calculator, and Terminal still work offline.</p></div>
           <button type="button" onClick={() => { setLocked(true); setQuickOpen(false); }} className="mt-3 flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><span className="flex items-center gap-2"><LockKeyhole className="h-3.5 w-3.5" /> Lock desktop</span><ChevronRight className="h-3.5 w-3.5" /></button>
