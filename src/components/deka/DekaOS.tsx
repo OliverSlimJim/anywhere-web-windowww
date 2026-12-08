@@ -185,7 +185,7 @@ function BootScreen({ onDone }: { onDone: () => void }) {
   );
 }
 
-function DesktopSummary({ time, userName }: { time: Date | null; userName: string }) {
+function DesktopSummary({ time, userName, statusIndex }: { time: Date | null; userName: string; statusIndex: number }) {
   const hour = time?.getHours() ?? 12;
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   return (
@@ -197,6 +197,13 @@ function DesktopSummary({ time, userName }: { time: Date | null; userName: strin
       <p className="text-sm text-foreground">{greeting}, <span className="text-primary">{userName}</span>.</p>
       <p className="mt-2 max-w-56 text-xs leading-5 text-muted-foreground">Everything here runs locally, except the websites you choose to visit.</p>
       <div className="mt-5 flex items-center gap-2 rounded-lg border bg-card/60 px-3 py-2 text-[11px] text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-chart-4" /> Desktop ready</div>
+      <div className="deka-status-widget" aria-label="Desktop status message" aria-live="polite">
+        <span className="deka-status-dot" aria-hidden="true" />
+        <div className="deka-status-copy">
+          <span className="deka-status-label">IMPORTANT STATUS</span>
+          <span className="deka-status-message" key={statusIndex}>{DESKTOP_STATUSES[statusIndex]}</span>
+        </div>
+      </div>
     </aside>
   );
 }
@@ -533,20 +540,12 @@ export function DekaOS() {
             </button>
           ))}
         </div>
-        <DesktopSummary time={time} userName={sessionUsername} />
+        <DesktopSummary time={time} userName={sessionUsername} statusIndex={statusIndex} />
         <button type="button" className="deka-pet" onClick={() => { setPetMood(m => m === "hi" ? "nom" : m === "nom" ? "zoom" : "hi"); setPetVisits(count => { if (count >= 1) unlock("pet-regular"); return count + 1; }); unlock("pet-friend"); playUiSound(); }} aria-label="Pet the desktop creature" title="Click your desktop pet"><span className="deka-pet-face">{petMood === "nom" ? "◕ᴗ◕" : petMood === "zoom" ? "≧▽≦" : "•ᴗ•"}</span><span className="deka-pet-caption">{petMood === "nom" ? "nom nom" : petMood === "zoom" ? "ZOOM" : "hi :)"}</span></button>
         <button type="button" className="deka-achievement-button" onClick={() => setAchievementOpen(v => !v)} aria-label="View achievements"><Trophy className="h-3.5 w-3.5" /> {unlocked.length} badges</button>
         {chaosMessage && chaosMode && <aside className="deka-chaos-toast" role="status"><span>{chaosMessage}</span><button type="button" onClick={() => setChaosMessage("")} aria-label="Dismiss notification"><X className="h-3 w-3" /></button></aside>}
         {notification && <aside className="deka-chaos-toast" role="status" aria-live="polite"><div className="min-w-0 flex-1"><p className="text-[10px] font-semibold uppercase tracking-wider">{notification.kind === "achievement" ? `🏆 ${notification.rarity} achievement` : "✦ DEKA notification"}</p><p className="mt-1 text-xs font-semibold">{notification.title}</p><p className="mt-1 text-[11px] leading-4">{notification.message}</p></div><button type="button" onClick={() => setNotification(null)} aria-label="Dismiss notification"><X className="h-3 w-3" /></button></aside>}
         {achievementOpen && <aside className="deka-achievement-panel"><div className="flex items-center justify-between"><strong className="text-xs">Achievement shelf</strong><button type="button" onClick={() => setAchievementOpen(false)} aria-label="Close achievements"><X className="h-3.5 w-3.5" /></button></div><p className="my-2 text-[10px] text-muted-foreground">Unlock a few by exploring DEKA.</p>{ACHIEVEMENTS.map(a => <div key={a.id} className="flex items-center gap-2 border-t py-2 text-xs"><Trophy className={"h-3.5 w-3.5 shrink-0 " + (unlocked.includes(a.id) ? "text-primary" : "text-muted-foreground")} /><span className="min-w-0 flex-1"><span className="block">{a.name}</span><span className="block text-[10px] text-muted-foreground">{a.description} · {a.rarity}</span></span><span className="text-[10px] text-muted-foreground">{unlocked.includes(a.id) ? "Unlocked" : "Locked"}</span></div>)}</aside>}
-        <aside className="deka-status-widget" aria-label="Desktop status message" aria-live="polite">
-          <span className="deka-status-dot" aria-hidden="true" />
-          <div className="deka-status-copy">
-            <span className="deka-status-label">IMPORTANT STATUS</span>
-            <span className="deka-status-message" key={statusIndex}>{DESKTOP_STATUSES[statusIndex]}</span>
-          </div>
-        </aside>
-
         {APPS.map((app) => {
           const windowState = windows[app.id];
           if (!windowState.open || windowState.minimized) return null;
