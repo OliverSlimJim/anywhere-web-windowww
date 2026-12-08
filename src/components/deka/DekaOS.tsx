@@ -22,6 +22,7 @@ import {
   X,
   Search,
   Settings,
+  Star,
   SlidersHorizontal,
   Snowflake,
   Sparkles,
@@ -285,6 +286,7 @@ export function DekaOS() {
   const [locked, setLocked] = useState(false);
   const [booting, setBooting] = useState(true);
   const [launcherQuery, setLauncherQuery] = useState("");
+  const [pinnedApps, setPinnedApps] = useState<AppId[]>(["browser", "files", "notes"]);
   const [time, setTime] = useState<Date | null>(null);
   const [statusIndex, setStatusIndex] = useState(0);
   const [online, setOnline] = useState(true);
@@ -487,6 +489,8 @@ export function DekaOS() {
     return query ? APPS.filter((app) => `${app.name} ${app.description}`.toLowerCase().includes(query)) : APPS;
   }, [launcherQuery]);
 
+  const togglePinnedApp = (id: AppId) => setPinnedApps(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
+
   const renderApp = (id: AppId) => {
     switch (id) {
       case "browser": return <Browser />;
@@ -620,13 +624,17 @@ export function DekaOS() {
             <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-2 py-1 font-mono text-[9px] text-primary">OS 1.0</span>
           </div>
           <label className="launcher-search"><Search className="h-4 w-4 text-muted-foreground" /><input autoFocus value={launcherQuery} onChange={(event) => setLauncherQuery(event.target.value)} placeholder="Find an app…" aria-label="Find an app" className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground" /></label>
+          {!launcherQuery && pinnedApps.length > 0 && <section className="mt-4"><div className="mb-2 flex items-center gap-2"><Star className="h-3.5 w-3.5 text-primary" /><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Pinned favorites</p></div><div className="launcher-app-grid">{APPS.filter(app => pinnedApps.includes(app.id)).map(app => <button type="button" key={app.id} className="launcher-app" onClick={() => openApp(app.id)}><span className="launcher-app-icon"><app.icon className="h-5 w-5" /></span><span className="min-w-0 text-left"><span className="block truncate text-xs font-medium text-foreground">{app.name}</span><span className="mt-0.5 block truncate text-[10px] text-muted-foreground">{app.description}</span></span></button>)}</div></section>}
           <div className="mb-2 mt-5 flex items-center justify-between"><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{launcherQuery ? "Results" : "All apps"}</p><Grid2X2 className="h-3.5 w-3.5 text-muted-foreground" /></div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="launcher-app-grid">
             {filteredApps.map((app) => (
-              <button type="button" key={app.id} className="launcher-app" onClick={() => openApp(app.id)}>
-                <span className="launcher-app-icon"><app.icon className="h-5 w-5" /></span>
-                <span className="min-w-0 text-left"><span className="block truncate text-xs font-medium text-foreground">{app.name}</span><span className="mt-0.5 block truncate text-[10px] text-muted-foreground">{app.description}</span></span>
-              </button>
+              <div className="launcher-app-row" key={app.id}>
+                <button type="button" className="launcher-app" onClick={() => openApp(app.id)}>
+                  <span className="launcher-app-icon"><app.icon className="h-5 w-5" /></span>
+                  <span className="min-w-0 text-left"><span className="block truncate text-xs font-medium text-foreground">{app.name}</span><span className="mt-0.5 block truncate text-[10px] text-muted-foreground">{app.description}</span></span>
+                </button>
+                <button type="button" className={"launcher-pin " + (pinnedApps.includes(app.id) ? "launcher-pin-active" : "")} onClick={() => togglePinnedApp(app.id)} aria-label={pinnedApps.includes(app.id) ? "Unpin " + app.name : "Pin " + app.name} title={pinnedApps.includes(app.id) ? "Unpin favorite" : "Pin favorite"}><Star className="h-4 w-4" fill={pinnedApps.includes(app.id) ? "currentColor" : "none"} /></button>
+              </div>
             ))}
           </div>
           {!filteredApps.length && <p className="py-8 text-center text-xs text-muted-foreground">No apps match “{launcherQuery}”.</p>}
