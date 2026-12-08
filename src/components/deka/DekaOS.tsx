@@ -490,8 +490,8 @@ export function DekaOS() {
   const renderApp = (id: AppId) => {
     switch (id) {
       case "browser": return <Browser />;
-      case "notes": return <NotesApp />;
-      case "files": return <FilesApp />;
+      case "notes": return <NotesApp key={isGuest ? "guest" : "regular"} storageScope={isGuest ? "guest" : "regular"} />;
+      case "files": return <FilesApp key={isGuest ? "guest" : "regular"} storageScope={isGuest ? "guest" : "regular"} />;
       case "terminal": return <TerminalApp userName={sessionUsername} onOpenApp={openApp} />;
       case "calculator": return <CalculatorApp />;
       case "settings": return <SettingsApp preferences={preferences} userName={sessionUsername} onChange={(next) => setPreferences({ ...next, userName: sessionUsername || "User" })} />;
