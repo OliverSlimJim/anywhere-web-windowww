@@ -336,9 +336,13 @@ function ArcadeApp({ onSecret, chaosMode }: { onSecret: () => void; chaosMode: b
           (_, index) => respawnCycle[(cycleStart - index + respawnCycle.length) % respawnCycle.length]!,
         );
         setSnake(respawnSnake);
-        let nextFood = Math.floor(Math.random() * 80);
-        while (respawnSnake.includes(nextFood)) nextFood = Math.floor(Math.random() * 80);
-        setSnakeFood(nextFood);
+        const availableFoodCells = Array.from({ length: 80 }, (_, cell) => cell)
+          .filter(cell => !respawnSnake.includes(cell) && !adminApples.includes(cell));
+        if (availableFoodCells.length > 0) {
+          setSnakeFood(availableFoodCells[Math.floor(Math.random() * availableFoodCells.length)]!);
+        } else {
+          setSnakeOver(true);
+        }
         setSnakeDirection(1);
       } else {
         setSnakeLives(0);
@@ -351,9 +355,14 @@ function ArcadeApp({ onSecret, chaosMode }: { onSecret: () => void; chaosMode: b
     if (next === snakeFood || ateAdminApple) {
       if (ateAdminApple) setAdminApples(current => current.filter(cell => cell !== next));
       if (next === snakeFood) {
-        let nextFood = Math.floor(Math.random() * 80);
-        while (body.includes(nextFood) || adminApples.includes(nextFood)) nextFood = Math.floor(Math.random() * 80);
-        setSnakeFood(nextFood);
+        const availableFoodCells = Array.from({ length: 80 }, (_, cell) => cell)
+          .filter(cell => !body.includes(cell) && !adminApples.includes(cell));
+        if (availableFoodCells.length > 0) {
+          setSnakeFood(availableFoodCells[Math.floor(Math.random() * availableFoodCells.length)]!);
+        } else {
+          // No empty slot remains: end cleanly instead of searching forever.
+          setSnakeOver(true);
+        }
       }
     } else {
       body.pop();
