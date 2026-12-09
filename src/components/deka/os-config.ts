@@ -10,6 +10,8 @@ export type DekaPreferences = {
   theme: ThemeName;
   snow: boolean;
   reduceMotion: boolean;
+  windowOpacity: number;
+  chaosMode: boolean;
 };
 
 export const DEFAULT_PREFERENCES: DekaPreferences = {
@@ -19,6 +21,8 @@ export const DEFAULT_PREFERENCES: DekaPreferences = {
   theme: "classic",
   snow: true,
   reduceMotion: false,
+  windowOpacity: 88,
+  chaosMode: false,
 };
 
 export const PREFERENCES_KEY = "deka-os-preferences-v1";
@@ -33,5 +37,7 @@ export function normalizePreferences(value: unknown): DekaPreferences {
     theme: candidate.theme === "vaporwave" || candidate.theme === "terminal" || candidate.theme === "horror" || candidate.theme === "pixel" ? candidate.theme : "classic",
     snow: typeof candidate.snow === "boolean" ? candidate.snow : true,
     reduceMotion: typeof candidate.reduceMotion === "boolean" ? candidate.reduceMotion : false,
+    windowOpacity: typeof candidate.windowOpacity === "number" ? Math.min(100, Math.max(45, Math.round(candidate.windowOpacity))) : DEFAULT_PREFERENCES.windowOpacity,
+    chaosMode: typeof candidate.chaosMode === "boolean" ? candidate.chaosMode : false,
   };
 }
