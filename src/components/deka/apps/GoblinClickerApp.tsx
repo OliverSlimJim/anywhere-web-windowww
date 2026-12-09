@@ -147,7 +147,7 @@ export function GoblinClickerApp({ userName }: { userName: string }) {
   if (loadedKey !== storageKey) return <div className="grid min-h-64 place-items-center text-sm text-muted-foreground">Waking up the goblin accountants…</div>;
 
   return (
-    <div className="space-y-4 p-3 sm:p-5">
+    <div className="h-full min-h-0 overflow-y-auto overscroll-contain space-y-4 p-3 sm:p-5">
       <header className="overflow-hidden rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-950 via-slate-900 to-purple-950 p-4 text-white sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><p className="text-[10px] font-bold uppercase tracking-[0.25em] text-emerald-300">DEKA • IDLE EMPIRE</p><h1 className="mt-1 text-2xl font-black sm:text-3xl">Goblin Clicker</h1><p className="mt-1 text-xs text-emerald-100/75">One click closer to goblin world domination.</p></div>
