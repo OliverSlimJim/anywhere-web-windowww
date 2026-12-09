@@ -314,10 +314,22 @@ function ArcadeApp({ onSecret, chaosMode }: { onSecret: () => void; chaosMode: b
       if (snakeLives > 1) {
         setSnakeLives(lives => lives - 1);
         // Respawn in a safe, connected path while keeping the exact current length.
-        const respawnPath = [42, 41, 40, 30, 20, 10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
-          19, 18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28, 29,
-          39, 38, 37, 36, 35, 34, 33, 32, 31];
-        const respawnSnake = respawnPath.slice(0, Math.min(snake.length, respawnPath.length));
+        const respawnCycle = [
+          0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+          19, 18, 17, 16, 15, 14, 13, 12, 11,
+          21, 22, 23, 24, 25, 26, 27, 28, 29,
+          39, 38, 37, 36, 35, 34, 33, 32, 31,
+          41, 42, 43, 44, 45, 46, 47, 48, 49,
+          59, 58, 57, 56, 55, 54, 53, 52, 51,
+          61, 62, 63, 64, 65, 66, 67, 68, 69,
+          79, 78, 77, 76, 75, 74, 73, 72, 71,
+          70, 60, 50, 40, 30, 20, 10,
+        ];
+        const cycleStart = respawnCycle.indexOf(42);
+        const respawnSnake = Array.from(
+          { length: Math.min(snake.length, respawnCycle.length) },
+          (_, index) => respawnCycle[(cycleStart - index + respawnCycle.length) % respawnCycle.length]!,
+        );
         setSnake(respawnSnake);
         let nextFood = Math.floor(Math.random() * 80);
         while (respawnSnake.includes(nextFood)) nextFood = Math.floor(Math.random() * 80);
