@@ -108,6 +108,7 @@ export function GoblinClickerApp({ userName }: { userName: string }) {
     if (!upgrade) return;
     const level = save.clickUpgrades[index] || 0;
     const cost = Math.ceil(upgrade.baseCost * Math.pow(2.15, level));
+    if (upgrade.kind === "multiplier" && level >= 1) { setMessage("That multiplier upgrade is already maxed out."); return; }
     if (save.coins < cost) { setMessage("Not enough coins yet. Send the goblin back to work!"); return; }
     setSave(current => {
       const levels = [...current.clickUpgrades];
@@ -175,7 +176,7 @@ export function GoblinClickerApp({ userName }: { userName: string }) {
             return <article key={upgrade.name} className="flex items-center gap-3 rounded-xl border p-3">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-secondary text-2xl">{upgrade.icon}</span>
               <div className="min-w-0 flex-1"><p className="text-xs font-bold">{upgrade.name} <span className="text-muted-foreground">Lv.{level}</span></p><p className="mt-1 text-[10px] text-muted-foreground">{upgrade.description}</p><p className="mt-1 text-[10px] font-semibold text-emerald-600">{format(cost)} coins</p></div>
-              <button type="button" disabled={save.coins < cost} onClick={() => buyUpgrade(index)} className="rounded-lg bg-primary px-3 py-2 text-[10px] font-bold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">Buy</button>
+              <button type="button" disabled={save.coins < cost || (upgrade.kind === "multiplier" && level >= 1)} onClick={() => buyUpgrade(index)} className="rounded-lg bg-primary px-3 py-2 text-[10px] font-bold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">Buy</button>
             </article>;
           })}
         </div>
