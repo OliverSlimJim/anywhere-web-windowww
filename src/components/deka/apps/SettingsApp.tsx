@@ -1,4 +1,4 @@
-import { Check, Monitor, RotateCcw, Snowflake, Sparkles, UserRound } from "lucide-react";
+import { Check, Monitor, RotateCcw, Snowflake, Sparkles, UserRound, SlidersHorizontal, Zap } from "lucide-react";
 
 import { DEFAULT_PREFERENCES, type AccentName, type DekaPreferences, type WallpaperName, type ThemeName } from "../os-config";
 
@@ -91,6 +91,19 @@ export function SettingsApp({ preferences, userName, onChange }: { preferences: 
           <label className="settings-toggle">
             <span className="flex items-center gap-3"><Monitor className="h-4 w-4 text-primary" /><span><span className="block text-sm text-foreground">Reduce motion</span><span className="block text-xs text-muted-foreground">Turn off window and desktop animations</span></span></span>
             <input type="checkbox" checked={preferences.reduceMotion} onChange={(event) => onChange({ ...preferences, reduceMotion: event.target.checked })} className="deka-switch" />
+          </label>
+        </section>
+
+        <section className="settings-section">
+          <div className="settings-heading"><SlidersHorizontal className="h-4 w-4" /> Window transparency</div>
+          <div className="mt-3 flex items-center gap-4">
+            <input aria-label="Window transparency" type="range" min="45" max="100" step="1" value={preferences.windowOpacity} onChange={event => onChange({ ...preferences, windowOpacity: Number(event.target.value) })} className="w-full accent-primary" />
+            <span className="w-12 text-right font-mono text-xs text-primary">{preferences.windowOpacity}%</span>
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">Make app windows glassy or solid. The setting is saved with your appearance preferences.</p>
+          <label className="settings-toggle mt-4">
+            <span className="flex items-center gap-3"><Zap className="h-4 w-4 text-primary" /><span><span className="block text-sm text-foreground">Chaos mode</span><span className="block text-xs text-muted-foreground">Unlock extra silly surprises inside Arcade.</span></span></span>
+            <input type="checkbox" checked={preferences.chaosMode} onChange={event => onChange({ ...preferences, chaosMode: event.target.checked })} className="deka-switch" />
           </label>
         </section>
 
