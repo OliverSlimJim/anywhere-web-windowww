@@ -313,8 +313,16 @@ function ArcadeApp({ onSecret, chaosMode }: { onSecret: () => void; chaosMode: b
     if (hitWall || hitSelf) {
       if (snakeLives > 1) {
         setSnakeLives(lives => lives - 1);
-        setSnake([42, 41, 40]);
-        setSnakeFood(24);
+        // Respawn in a safe, connected path while keeping the exact current length.
+        const respawnPath = [42, 41, 40, 30, 20, 10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+          19, 18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28, 29,
+          39, 38, 37, 36, 35, 34, 33, 32, 31, 41, 51, 52, 53, 54, 55, 56, 57, 58, 59,
+          69, 68, 67, 66, 65, 64, 63, 62, 61, 71, 72, 73, 74, 75, 76, 77, 78, 79];
+        const respawnSnake = respawnPath.slice(0, Math.min(snake.length, respawnPath.length));
+        setSnake(respawnSnake);
+        let nextFood = Math.floor(Math.random() * 80);
+        while (respawnSnake.includes(nextFood)) nextFood = Math.floor(Math.random() * 80);
+        setSnakeFood(nextFood);
         setSnakeDirection(1);
       } else {
         setSnakeLives(0);
