@@ -1,5 +1,9 @@
 // Pure text rewriting used by the proxy. Works anywhere (no runtime-specific APIs).
 import { toProxyUrl } from "./proxy-url";
+import { parse, type Node as ParsedNode } from "acorn";
+import { analyze } from "periscopic";
+import { walk } from "zimmerframe";
+import type { Node } from "estree";
 
 const SKIP = /^(data|blob|javascript|mailto|tel|about|sms|magnet|file):/i;
 
@@ -182,28 +186,63 @@ export function rewriteHtml(html: string, pageUrl: string, inject: string): stri
 // Sites read `location` to decide what page they are on. Inside the proxy the
 // real address is hidden behind /api/public/view/..., so we point those reads at
 // `__pxL`, a stand-in that reports (and navigates to) the real address.
-const LOC_PROPS =
-  "href|pathname|search|hash|host|hostname|origin|protocol|port|assign|replace|reload|toString|ancestorOrigins";
-const WIN_LOC_RE = /(?<![\w$])(window|document|self|globalThis|top|parent)(\s*\.\s*)location(?![\w$])/g;
-const BARE_LOC_PROP_RE = new RegExp(`(?<![\\w$.'"\`])location(?=\\s*\\.\\s*(?:${LOC_PROPS})(?![\\w$]))`, "g");
-const BARE_LOC_ASSIGN_RE = /(?<![\w$.'"`])location(?=\s*=(?![=>]))/g;
-const WIN_LOC_KEY_RE = /(?<![\w$])(window|document|self|globalThis)\[(["'])location\2\]/g;
-// Any other `something.location` (routers keep their own reference to the
-// window, e.g. `n.location.pathname`). `__pxLoc` returns the stand-in on the
-// page's window and the normal `.location` on everything else.
-const MEMBER_LOC_RE = /(?<=[\w$)\]]\s*\??)\.(\s*)location(?![\w$])/g;
+const WINDOW_NAMES = new Set(["window", "document", "self", "globalThis", "top", "parent"]);
 
-/** Point `location` reads/writes in a script at the proxy's stand-in. */
+/** Virtualize address references without renaming local bindings or module exports. */
 export function rewriteJs(js: string): string {
   if (!js.includes("location")) return js;
-  return js
-    .replace(WIN_LOC_RE, (_m, obj: string, dot: string) =>
-      obj === "top" || obj === "parent" ? `self${dot}__pxT` : `${obj}${dot}__pxL`,
-    )
-    .replace(WIN_LOC_KEY_RE, (_m, obj: string, q: string) => `${obj}[${q}__pxL${q}]`)
-    .replace(BARE_LOC_PROP_RE, "__pxL")
-    .replace(BARE_LOC_ASSIGN_RE, "__pxL")
-    .replace(MEMBER_LOC_RE, ".$1__pxLoc");
+  try {
+    let parsed: ParsedNode;
+    try {
+      parsed = parse(js, { ecmaVersion: "latest", sourceType: "module", allowReturnOutsideFunction: true });
+    } catch {
+      parsed = parse(js, { ecmaVersion: "latest", sourceType: "script", allowReturnOutsideFunction: true });
+    }
+    const ast = parsed as unknown as Node;
+    const analysis = analyze(ast);
+    const edits: { start: number; end: number; text: string }[] = [];
+    const replace = (node: Node, text: string) => {
+      const span = node as unknown as ParsedNode;
+      edits.push({ start: span.start, end: span.end, text });
+    };
+    walk(ast, { scope: analysis.scope }, {
+      _(node, context) {
+        const scope = analysis.map.get(node) ?? context.state.scope;
+        if (node.type === "MemberExpression") {
+          const property = node.property;
+          const isLocation = node.computed
+            ? property.type === "Literal" && property.value === "location"
+            : property.type === "Identifier" && property.name === "location";
+          if (isLocation) {
+            const object = node.object;
+            const isWindow = object.type === "Identifier" && WINDOW_NAMES.has(object.name) && !scope.has(object.name);
+            if (isWindow && (object.name === "top" || object.name === "parent")) {
+              replace(object, "self");
+              replace(property, node.computed ? '"__pxT"' : "__pxT");
+            } else {
+              const name = isWindow ? "__pxL" : "__pxLoc";
+              replace(property, node.computed ? JSON.stringify(name) : name);
+            }
+          }
+        } else if (node.type === "Identifier" && node.name === "location" && !scope.has("location")) {
+          const parent = context.path.at(-1);
+          if ((parent?.type === "MemberExpression" && parent.object === node) ||
+              (parent?.type === "AssignmentExpression" && parent.left === node)) {
+            replace(node, "__pxL");
+          }
+        }
+        context.next({ scope });
+      },
+    });
+    let out = js;
+    for (const edit of edits.sort((a, b) => b.start - a.start)) {
+      out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
+    }
+    return out;
+  } catch {
+    // Preserve scripts using syntax the parser cannot analyze rather than corrupting them.
+    return js;
+  }
 }
 
 const JS_TYPES = /^\s*(|text\/javascript|application\/javascript|module|text\/ecmascript|application\/ecmascript)\s*$/i;
@@ -250,5 +289,6 @@ export function rewriteScriptFile(js: string): string {
   const out = rewriteJs(js);
   if (out === js) return js;
   const strict = /^(\s*(["'])use strict\2;?)/.exec(out);
-  return strict ? strict[1] + SHIM + out.slice(strict[1]!.length) : SHIM + out;
+  const directive = strict?.[1];
+  return directive ? directive + SHIM + out.slice(directive.length) : SHIM + out;
 }

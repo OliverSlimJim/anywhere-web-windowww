@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { parse } from "acorn";
 
 import { CHROME_STORE_ENTRY, classify } from "@/lib/browser-routing";
 import { filenameFromDisposition, filenameFromUrl } from "@/lib/download";
@@ -269,9 +270,35 @@ describe("proxied module scripts", () => {
     expect(body).toContain('import helper from "./location.js"');
     expect(body).toContain("export { helper, path }");
   });
+
+  it("preserves a CORS module's local location binding and named export", async () => {
+    const source = "const location = { pathname: 1 }; export { location }; export const path = location.pathname;";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(source, {
+      headers: { "content-type": "text/javascript" },
+    })));
+    const response = await handleProxy(new Request(`https://proxy.test${toProxyUrl("https://kahoot.si/assets/local.js")}`, {
+      headers: { "sec-fetch-dest": "script", "sec-fetch-mode": "cors" },
+    }));
+    const body = await response.text();
+    expect(response.status).toBe(200);
+    expect(body).toBe(source);
+    expect(() => parse(body, { ecmaVersion: "latest", sourceType: "module" })).not.toThrow();
+  });
 });
 
 describe("script rewriting", () => {
+  it("keeps shadowed function parameters local while rewriting global reads", () => {
+    expect(rewriteJs("function route(location) { return location.pathname; } const path = location.pathname;"))
+      .toBe("function route(location) { return location.pathname; } const path = __pxL.pathname;");
+  });
+  it("preserves imported location bindings and their exports", () => {
+    const source = 'import { location } from "./router.js"; export { location }; const path = location.pathname;';
+    expect(rewriteJs(source)).toBe(source);
+  });
+  it("preserves strings and comments containing address expressions", () => {
+    expect(rewriteJs('const label = "window.location"; /* location.pathname */ const path = window.location.pathname;'))
+      .toBe('const label = "window.location"; /* location.pathname */ const path = window.__pxL.pathname;');
+  });
   it("points a router's own window reference at the real address", () => {
     expect(rewriteJs("var p=n.location.pathname;")).toBe("var p=n.__pxLoc.pathname;");
     expect(rewriteJs("a?.location")).toBe("a?.__pxLoc");

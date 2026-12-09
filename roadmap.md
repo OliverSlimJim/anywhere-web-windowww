@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Preserve local module bindings while retaining the Kahoot.si router fix
+
 - [ ] Turn the site into DEKA OS with a boot screen, desktop, draggable/resizable windows, app launcher, dock, and quick controls
 - [ ] Keep Deka Browser working as the main DEKA OS app
 - [ ] Add working Notes, local Files, Terminal, Calculator, and personalization Settings apps
