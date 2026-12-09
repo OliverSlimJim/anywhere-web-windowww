@@ -276,7 +276,7 @@ const CRASHOUT_MESSAGES = [
   "Recovery successful: we put the vibes in rice.",
 ];
 
-function ArcadeApp({ onSecret }: { onSecret: () => void }) {
+function ArcadeApp({ onSecret, chaosMode }: { onSecret: () => void; chaosMode: boolean }) {
   const [clicks, setClicks] = useState(0);
   const [revealed, setRevealed] = useState<number[]>([]);
   const [story, setStory] = useState(0);
@@ -295,7 +295,7 @@ function ArcadeApp({ onSecret }: { onSecret: () => void }) {
   const [rpsWins, setRpsWins] = useState(0);
   const memoryCards = ["🍒", "⭐", "🦖", "🎮", "🍒", "⭐", "🦖", "🎮"];
   const answer = 7;
-  const rollSurprise = () => { const first = SURPRISE_STARTERS[Math.floor(Math.random() * SURPRISE_STARTERS.length)]!; const second = SURPRISE_ENDINGS[Math.floor(Math.random() * SURPRISE_ENDINGS.length)]!; setSurprise(`${first} ${second}`); if (Math.random() > 0.82) onSecret(); };
+  const rollSurprise = () => { const first = SURPRISE_STARTERS[Math.floor(Math.random() * SURPRISE_STARTERS.length)]!; const second = SURPRISE_ENDINGS[Math.floor(Math.random() * SURPRISE_ENDINGS.length)]!; setSurprise(`${first} ${second}`); if (Math.random() > (chaosMode ? 0.48 : 0.82)) onSecret(); };
   const playRps = (player: string) => { const choices = ["Rock", "Paper", "Scissors"]; const bot = choices[Math.floor(Math.random() * choices.length)]!; const result = player === bot ? "Tie. The bot is equally confused." : ((player === "Rock" && bot === "Scissors") || (player === "Paper" && bot === "Rock") || (player === "Scissors" && bot === "Paper")) ? "You win! The bot demands a rematch." : "Bot wins. It has been training in secret."; setRpsResult(`You: ${player} • DEKA: ${bot}. ${result}`); if (result.startsWith("You win")) setRpsWins(value => value + 1); };
   const moveSnake = (delta: number) => { if (snakeOver) return; const head = snake[0]; if (head === undefined) { setSnake([42, 41, 40]); return; } const next = head + delta; if (next < 0 || next >= 80 || (delta === 1 && head % 10 === 9) || (delta === -1 && head % 10 === 0) || snake.slice(0, -1).includes(next)) { setSnakeOver(true); return; } const body = [next, ...snake]; if (next === snakeFood) setSnakeFood(Math.floor(Math.random() * 80)); else body.pop(); setSnake(body); };
   const mines = [2, 7, 11, 14];
@@ -320,7 +320,7 @@ function ArcadeApp({ onSecret }: { onSecret: () => void }) {
   };
   return <div className="h-full overflow-y-auto bg-background p-4 text-foreground sm:p-5">
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div><p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">PLAY • EXPLORE • REPEAT</p><h2 className="font-display text-2xl font-semibold">DEKA Arcade</h2><p className="mt-1 text-xs text-muted-foreground">Small games, local fun, no scores sent anywhere.</p></div>
+      <div><p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">PLAY • EXPLORE • REPEAT</p><h2 className="font-display text-2xl font-semibold">DEKA Arcade</h2><p className="mt-1 text-xs text-muted-foreground">{chaosMode ? "CHAOS MODE IS ON • expect extra nonsense." : "Small games, local fun, no scores sent anywhere."}</p></div>
       <div className="rounded-xl border bg-card px-3 py-2 text-right"><p className="text-[10px] text-muted-foreground">Goblin snacks</p><p className="text-lg font-bold tabular-nums">{clicks}</p></div>
     </div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -608,7 +608,7 @@ export function DekaOS() {
       case "terminal": return <TerminalApp userName={sessionUsername} onOpenApp={openApp} />;
       case "calculator": return <CalculatorApp />;
       case "settings": return <SettingsApp preferences={preferences} userName={sessionUsername} onChange={(next) => setPreferences({ ...next, userName: sessionUsername || "User" })} />;
-      case "arcade": return <ArcadeApp onSecret={() => unlock("secret-curious")} />;
+      case "arcade": return <ArcadeApp chaosMode={preferences.chaosMode} onSecret={() => unlock("secret-curious")} />;
       case "music": return <MusicApp />;
       case "calendar": return <CalendarApp />;
       case "gallery": return <GalleryApp />;
