@@ -18,6 +18,7 @@ import {
   LockKeyhole,
   Power,
   Gamepad2,
+  Bug,
   Music,
   Trophy,
   X,
@@ -39,6 +40,7 @@ import { CalendarApp } from "./apps/CalendarApp";
 import { GalleryApp } from "./apps/GalleryApp";
 import { HtmlStudioApp } from "./apps/HtmlStudioApp";
 import { GameLibraryApp } from "./apps/GameLibraryApp";
+import { GoblinClickerApp } from "./apps/GoblinClickerApp";
 import { ThemeWorkshopApp } from "./apps/ThemeWorkshopApp";
 import { SystemMonitorApp } from "./apps/SystemMonitorApp";
 import { FilesApp } from "./apps/FilesApp";
@@ -70,6 +72,7 @@ const APPS: AppDefinition[] = [
   { id: "calculator", name: "Calculator", description: "Quick math, no distractions", icon: Calculator },
   { id: "settings", name: "Settings", description: "Color, wallpaper, and motion", icon: Settings },
   { id: "arcade", name: "Arcade", description: "Mini-games and tiny adventures", icon: Gamepad2 },
+  { id: "goblin-clicker", name: "Goblin Clicker", description: "Click, upgrade, and build a goblin empire", icon: Bug },
   { id: "music", name: "Music", description: "Play audio files from your device", icon: Music },
   { id: "calendar", name: "Calendar", description: "Browse dates in a local calendar", icon: CalendarDays },
   { id: "gallery", name: "Gallery", description: "Preview images from your device", icon: Images },
@@ -158,6 +161,7 @@ const INITIAL_WINDOWS: Record<AppId, DesktopWindow> = {
   calculator: { id: "calculator", x: 350, y: 70, width: 360, height: 540, z: 10, open: false, minimized: false, maximized: false },
   settings: { id: "settings", x: 250, y: 60, width: 700, height: 580, z: 10, open: false, minimized: false, maximized: false },
   arcade: { id: "arcade", x: 180, y: 55, width: 760, height: 570, z: 10, open: false, minimized: false, maximized: false },
+  "goblin-clicker": { id: "goblin-clicker", x: 160, y: 35, width: 900, height: 700, z: 10, open: false, minimized: false, maximized: false },
   music: { id: "music", x: 300, y: 90, width: 520, height: 420, z: 10, open: false, minimized: false, maximized: false },
   calendar: { id: "calendar", x: 260, y: 70, width: 560, height: 570, z: 10, open: false, minimized: false, maximized: false },
   gallery: { id: "gallery", x: 170, y: 50, width: 850, height: 620, z: 10, open: false, minimized: false, maximized: false },
@@ -720,6 +724,7 @@ export function DekaOS() {
       case "calculator": return <CalculatorApp />;
       case "settings": return <SettingsApp preferences={preferences} userName={sessionUsername} onChange={(next) => setPreferences({ ...next, userName: sessionUsername || "User" })} />;
       case "arcade": return <ArcadeApp chaosMode={preferences.chaosMode} onSecret={() => unlock("secret-curious")} />;
+      case "goblin-clicker": return <GoblinClickerApp key={sessionUsername} userName={sessionUsername} />;
       case "music": return <MusicApp />;
       case "calendar": return <CalendarApp />;
       case "gallery": return <GalleryApp />;
