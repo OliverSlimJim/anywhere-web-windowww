@@ -13,7 +13,7 @@ function formatBytes(value?: number) {
 
 export function SystemMonitorApp() {
   const [online, setOnline] = useState(navigator.onLine);
-  const [storage, setStorage] = useState<{ usage?: number; quota?: number }>({});
+  const [storage, setStorage] = useState<{ usage: number | undefined; quota: number | undefined }>({ usage: undefined, quota: undefined });
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);

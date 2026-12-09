@@ -379,7 +379,7 @@ export function DekaOS() {
     const timer = window.setInterval(() => {
       if (Math.random() > 0.55) {
         const item = RANDOM_NOTIFICATIONS[Math.floor(Math.random() * RANDOM_NOTIFICATIONS.length)];
-        setNotification({ ...item, kind: "random" });
+        if (item) setNotification({ ...item, kind: "random" });
       }
     }, 52000);
     return () => window.clearInterval(timer);
@@ -419,7 +419,7 @@ export function DekaOS() {
   useEffect(() => {
     if (!chaosMode) { setChaosMessage(""); return; }
     const jokes = ["The calculator has requested a snack.", "System status: mildly bewildered.", "The desktop council is in session.", "A tiny goblin has moved your pixels.", "Please remain calm. The wallpaper is thinking."];
-    const timer = window.setInterval(() => setChaosMessage(jokes[Math.floor(Math.random() * jokes.length)]), 18000);
+    const timer = window.setInterval(() => setChaosMessage(jokes[Math.floor(Math.random() * jokes.length)] ?? "The desktop council is in session."), 18000);
     return () => window.clearInterval(timer);
   }, [chaosMode]);
 

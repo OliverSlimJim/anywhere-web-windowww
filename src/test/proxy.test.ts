@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CHROME_STORE_ENTRY, classify } from "@/lib/browser-routing";
 import { filenameFromDisposition, filenameFromUrl } from "@/lib/download";
 import { clientScript } from "@/lib/proxy-client-script";
-import { isBlooketHost, isCloudflareChallenge, isGameRuntimeAsset, isRufflePage, isRuffleRuntimeAsset, isUnityWebGLAsset, isUnityWebGLPage, mimeTypeForPath } from "@/lib/proxy.server";
+import { handleProxy, isBlooketHost, isCloudflareChallenge, isGameRuntimeAsset, isRufflePage, isRuffleRuntimeAsset, isUnityWebGLAsset, isUnityWebGLPage, mimeTypeForPath } from "@/lib/proxy.server";
 import { isAllowedTarget, isBlockedHost } from "@/lib/proxy-guard";
 import { userScriptMatches, type UserScript } from "@/components/browser/UserscriptManager";
 import { rewriteCss, rewriteHtml, rewriteJs, rewriteMpd } from "@/lib/proxy-rewrite";
@@ -238,6 +238,36 @@ describe("YouTube and SoundCloud links", () => {
   it("opens the built-in player for a SoundCloud track but a normal page for a profile tab", () => {
     expect(classify("https://soundcloud.com/artist/song").kind).toBe("sc-track");
     expect(classify("https://soundcloud.com/artist/sets").kind).toBe("page");
+  });
+});
+
+describe("proxied module scripts", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("gives a CORS-loaded game router the real page path without changing imports", async () => {
+    const source = 'import helper from "./location.js"; const path = location.pathname; export { helper, path };';
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(source, {
+      status: 200,
+      headers: { "content-type": "text/javascript; charset=utf-8" },
+    })));
+    const page = toProxyUrl("https://kahoot.si/kiwi.html?kiwi-frame=1");
+    const script = toProxyUrl("https://kahoot.si/assets/kiwi-catalog.js");
+    const response = await handleProxy(new Request(`https://proxy.test${script}`, {
+      headers: {
+        referer: `https://proxy.test${page}`,
+        "sec-fetch-dest": "script",
+        "sec-fetch-mode": "cors",
+        "sec-fetch-site": "same-origin",
+      },
+    }));
+
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).toContain("const path = __pxL.pathname");
+    expect(body).toContain('import helper from "./location.js"');
+    expect(body).toContain("export { helper, path }");
   });
 });
 

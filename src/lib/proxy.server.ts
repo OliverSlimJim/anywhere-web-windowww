@@ -350,12 +350,9 @@ export async function handleProxy(request: Request): Promise<Response> {
     });
   }
   if (dest === "script" && /javascript|ecmascript/.test(type)) {
-    // Module scripts are fetched in CORS mode and use strict MIME checks. Keep
-    // their source bytes unchanged so import/export syntax and relative imports
-    // are not corrupted by classic-script rewriting.
-    if (request.headers.get("sec-fetch-mode") === "cors") {
-      return new Response(upstream.body, { status: upstream.status, headers: out });
-    }
+    // Module scripts are fetched in CORS mode too. They still need the virtual
+    // location for client-side routers; rewriteScriptFile leaves module imports
+    // and exports intact, including relative specifiers such as "./location.js".
     // Don't transform scripts used by Brave Search: its app bundles can depend
     // on exact browser semantics and may crash if location references change.
     const ref = realReferer(request);

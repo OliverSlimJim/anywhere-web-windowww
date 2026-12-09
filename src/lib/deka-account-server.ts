@@ -17,12 +17,12 @@ function normalizeUsername(username: string) {
 function credentialsFrom(value: unknown): RegisterInput {
   if (!value || typeof value !== "object") throw new Error("Enter a username and password.");
   const input = value as Record<string, unknown>;
-  if (typeof input.username !== "string" || typeof input.password !== "string") {
+  if (typeof input["username"] !== "string" || typeof input["password"] !== "string") {
     throw new Error("Enter a username and password.");
   }
-  const username = input.username.trim();
+  const username = input["username"].trim();
   const key = normalizeUsername(username);
-  const password = input.password;
+  const password = input["password"];
   if (!/^[a-z0-9._-]{3,24}$/.test(key)) {
     throw new Error("Username must be 3–24 characters using letters, numbers, dots, underscores, or hyphens.");
   }
@@ -49,9 +49,9 @@ export const registerDekaAccountOnServer = createServerFn({ method: "POST" })
   .validator((value: unknown) => credentialsFrom(value))
   .handler(async ({ data }) => {
     // Read secrets per request; edge runtimes inject environment values at runtime.
-    const url = (process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? "").replace(/\/$/, "");
-    const publicKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.VITE_SUPABASE_ANON_KEY ?? "";
-    const adminKey = process.env.DEKA_SERVICE_ROLE_KEY ?? "";
+    const url = (process.env["SUPABASE_URL"] ?? process.env["VITE_SUPABASE_URL"] ?? "").replace(/\/$/, "");
+    const publicKey = process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["VITE_SUPABASE_ANON_KEY"] ?? "";
+    const adminKey = process.env["DEKA_SERVICE_ROLE_KEY"] ?? "";
     if (!url || !publicKey || !adminKey) {
       throw new Error("Cloud account setup is incomplete. The site owner must configure the server-side Supabase URL, publishable key, and service-role secret.");
     }
@@ -83,10 +83,11 @@ export const registerDekaAccountOnServer = createServerFn({ method: "POST" })
       throw new Error(message);
     }
 
-    const user = created.user && typeof created.user === "object"
-      ? created.user as Record<string, unknown>
+    const createdUser = created["user"];
+    const user = createdUser && typeof createdUser === "object"
+      ? createdUser as Record<string, unknown>
       : created;
-    const userId = user.id;
+    const userId = user["id"];
     if (typeof userId !== "string" || !userId) {
       throw new Error("Supabase created the account but did not return its user ID. Please contact the site owner.");
     }
@@ -97,7 +98,7 @@ export const registerDekaAccountOnServer = createServerFn({ method: "POST" })
       headers: { "content-type": "application/json", apikey: publicKey },
       body: JSON.stringify({ email, password: data.password }),
     });
-    const session = await readPayload(signInResponse) as AuthSession & Record<string, unknown>;
+    const session = await readPayload(signInResponse) as AuthSession;
     if (!signInResponse.ok || typeof session.access_token !== "string" || typeof session.refresh_token !== "string") {
       await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
         method: "DELETE",
