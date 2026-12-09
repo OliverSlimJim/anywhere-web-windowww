@@ -1,4 +1,4 @@
-export type AppId = "browser" | "notes" | "files" | "terminal" | "calculator" | "settings" | "arcade" | "music" | "calendar" | "gallery" | "html-studio" | "game-library" | "theme-workshop" | "system-monitor";
+export type AppId = "browser" | "notes" | "files" | "terminal" | "calculator" | "settings" | "arcade" | "music" | "calendar" | "gallery" | "html-studio" | "game-library" | "theme-workshop" | "system-monitor" | "goblin-clicker";
 export type AccentName = "cranberry" | "evergreen" | "gold";
 export type WallpaperName = "aurora" | "grid" | "solstice";
 export type ThemeName = "classic" | "vaporwave" | "terminal" | "horror" | "pixel";
