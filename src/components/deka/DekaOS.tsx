@@ -487,6 +487,7 @@ export function DekaOS() {
     }
     document.documentElement.dataset["dekaAccent"] = preferences.accent;
     document.documentElement.dataset["dekaMotion"] = preferences.reduceMotion ? "reduced" : "full";
+    document.documentElement.style.setProperty("--deka-window-opacity", `${preferences.windowOpacity}%`);
   }, [preferences, preferencesReady, accountIsCloud, isGuest]);
 
   const focusApp = useCallback((id: AppId) => {
