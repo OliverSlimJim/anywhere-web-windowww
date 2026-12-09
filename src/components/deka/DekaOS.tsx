@@ -235,6 +235,47 @@ function DesktopSummary({ time, userName, statusIndex }: { time: Date | null; us
 }
 
 
+const SURPRISE_STARTERS = [
+  "The goblin", "A suspicious pixel", "The desktop", "A tiny wizard", "Three raccoons",
+  "The loading spinner", "A haunted cursor", "Your keyboard", "A very small dragon", "The Wi-Fi spirit",
+  "An unpaid intern", "The last brain cell", "A confused toaster", "The arcade champion", "A cosmic potato",
+  "The secret menu", "A sentient tab", "The wallpaper", "A tiny crab", "The system gremlin",
+  "A mysterious duck", "The moon", "A rogue emoji", "The DEKA committee",
+];
+const SURPRISE_ENDINGS = [
+  "has filed a complaint about the vibes.", "is buffering in another dimension.", "just unlocked forbidden snacks.",
+  "wants a raise and a tiny hat.", "has become emotionally attached to this window.", "is doing side quests again.",
+  "has challenged the calculator to a duel.", "is now legally a chair.", "forgot why it entered this room.",
+  "has discovered a suspicious amount of cheese.", "is running on 2% motivation.", "has declared Tuesday optional.",
+  "is attempting to speedrun the settings menu.", "has replaced the laws of physics with jazz.",
+  "is sending you a highly questionable fortune.", "has been promoted to Director of Nonsense.",
+  "is looking for the exit button. Same.", "has accidentally invented a new color.", "is on a snack-based mission.",
+  "has summoned 400 tiny accountants.", "is pretending this is all part of the plan.", "has reached maximum silly.",
+  "would like you to hydrate and keep exploring.", "has asked the pixels to unionize.",
+];
+const CRASHOUT_MESSAGES = [
+  "FATAL VIBE ERROR: vibes exceeded supported limits.",
+  "EXCEPTION: braincell.exe stopped responding.",
+  "SYSTEM PANIC: too many tabs open in the multiverse.",
+  "404: motivation not found. Try snacks.",
+  "WARNING: goblin activity detected in sector 7.",
+  "CRITICAL: the loading bar has started loading itself.",
+  "UNHANDLED EXCEPTION: user is simply too powerful.",
+  "KERNEL DRAMA: tiny hamster has left the wheel.",
+  "ERROR 418: this desktop is a teapot.",
+  "STACK OVERFLOW: one thought stacked on another thought.",
+  "FATAL ERROR: the vibes are no longer in the building.",
+  "PROCESS FAILED SUCCESSFULLY. Nobody knows how.",
+  "ALERT: a pixel has escaped containment.",
+  "BLUE SCREEN OF SILLY: absolutely nothing is under control.",
+  "DEKA has encountered an unexpected amount of tomfoolery.",
+  "Warning: sarcasm module running at 9000%.",
+  "Error: the computer has become self-aware-ish.",
+  "Crashout avoided. The drama was for theatrical purposes only.",
+  "SYSTEM NOTICE: this is a fake error. Your files are safe.",
+  "Recovery successful: we put the vibes in rice.",
+];
+
 function ArcadeApp({ onSecret }: { onSecret: () => void }) {
   const [clicks, setClicks] = useState(0);
   const [revealed, setRevealed] = useState<number[]>([]);
@@ -247,8 +288,15 @@ function ArcadeApp({ onSecret }: { onSecret: () => void }) {
   const [guess, setGuess] = useState("");
   const [guessMessage, setGuessMessage] = useState("I'm thinking of a number from 1 to 10.");
   const [secretFound, setSecretFound] = useState(false);
+  const [crashout, setCrashout] = useState("Press the button to summon a harmless fake system error.");
+  const [surprise, setSurprise] = useState("A secret is hiding in plain sight.");
+  const [rpsResult, setRpsResult] = useState("Pick one to challenge the DEKA bot.");
+  const [roulette, setRoulette] = useState("🎲");
+  const [rpsWins, setRpsWins] = useState(0);
   const memoryCards = ["🍒", "⭐", "🦖", "🎮", "🍒", "⭐", "🦖", "🎮"];
   const answer = 7;
+  const rollSurprise = () => { const first = SURPRISE_STARTERS[Math.floor(Math.random() * SURPRISE_STARTERS.length)]!; const second = SURPRISE_ENDINGS[Math.floor(Math.random() * SURPRISE_ENDINGS.length)]!; setSurprise(`${first} ${second}`); if (Math.random() > 0.82) onSecret(); };
+  const playRps = (player: string) => { const choices = ["Rock", "Paper", "Scissors"]; const bot = choices[Math.floor(Math.random() * choices.length)]!; const result = player === bot ? "Tie. The bot is equally confused." : ((player === "Rock" && bot === "Scissors") || (player === "Paper" && bot === "Rock") || (player === "Scissors" && bot === "Paper")) ? "You win! The bot demands a rematch." : "Bot wins. It has been training in secret."; setRpsResult(`You: ${player} • DEKA: ${bot}. ${result}`); if (result.startsWith("You win")) setRpsWins(value => value + 1); };
   const moveSnake = (delta: number) => { if (snakeOver) return; const head = snake[0]; if (head === undefined) { setSnake([42, 41, 40]); return; } const next = head + delta; if (next < 0 || next >= 80 || (delta === 1 && head % 10 === 9) || (delta === -1 && head % 10 === 0) || snake.slice(0, -1).includes(next)) { setSnakeOver(true); return; } const body = [next, ...snake]; if (next === snakeFood) setSnakeFood(Math.floor(Math.random() * 80)); else body.pop(); setSnake(body); };
   const mines = [2, 7, 11, 14];
   const storyLines = ["You find a tiny door under the DEKA desktop. It opens by itself.", "A hallway stretches behind it. Your desktop clock is ticking backwards.", "A sticky note says: YOU CAN LEAVE. The door is right behind you.", "You return to the desktop. A new mystery is waiting for you."];
@@ -277,6 +325,10 @@ function ArcadeApp({ onSecret }: { onSecret: () => void }) {
     </div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <section className="rounded-2xl border bg-card p-4 shadow-sm"><div className="mb-3 flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-xl">👾</span><div><h3 className="text-sm font-semibold">Button Goblin</h3><p className="text-[10px] text-muted-foreground">Clicker • Endless</p></div></div><p className="mb-4 text-xs text-muted-foreground">Feed the tiny goblin. It has a very large appetite.</p><button type="button" onClick={() => setClicks(n => n + 1)} className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90">Feed goblin +1</button></section>
+      <section className="rounded-2xl border border-primary/30 bg-card p-4 shadow-sm"><div className="mb-3 flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-xl">💥</span><div><h3 className="text-sm font-semibold">Crashout Console</h3><p className="text-[10px] text-muted-foreground">Fake errors • Maximum drama</p></div></div><p role="status" aria-live="polite" className="mb-3 min-h-14 rounded-lg border border-dashed bg-background p-3 font-mono text-[11px] text-primary">{crashout}</p><button type="button" onClick={() => setCrashout(CRASHOUT_MESSAGES[Math.floor(Math.random() * CRASHOUT_MESSAGES.length)]!)} className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90">CRASH OUT (FAKE)</button><p className="mt-2 text-[10px] text-muted-foreground">Just a joke screen — it does not crash DEKA or touch your files.</p></section>
+      <section className="rounded-2xl border bg-card p-4 shadow-sm"><div className="mb-3 flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-xl">🌀</span><div><h3 className="text-sm font-semibold">Surprise Generator</h3><p className="text-[10px] text-muted-foreground">576+ combinations</p></div></div><p aria-live="polite" className="mb-4 min-h-14 text-xs leading-5 text-muted-foreground">{surprise}</p><button type="button" onClick={rollSurprise} className="w-full rounded-lg border border-primary/40 px-4 py-2.5 text-sm font-semibold hover:bg-primary/10">ROLL THE NONSENSE</button><p className="mt-2 text-[10px] text-muted-foreground">Randomized messages from reusable pieces, so new combinations keep appearing.</p></section>
+      <section className="rounded-2xl border bg-card p-4 shadow-sm"><div className="mb-3 flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-xl">✊</span><div><h3 className="text-sm font-semibold">Rock Paper Scissors</h3><p className="text-[10px] text-muted-foreground">Tiny bot battle</p></div><span className="ml-auto text-[10px] text-primary">Wins: {rpsWins}</span></div><p aria-live="polite" className="mb-3 min-h-10 text-xs text-muted-foreground">{rpsResult}</p><div className="grid grid-cols-3 gap-2">{["Rock", "Paper", "Scissors"].map(choice => <button key={choice} type="button" onClick={() => playRps(choice)} className="rounded-lg border px-2 py-2 text-xs hover:border-primary hover:bg-primary/10">{choice}</button>)}</div></section>
+      <section className="rounded-2xl border bg-card p-4 shadow-sm"><div className="mb-3 flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-xl">🎲</span><div><h3 className="text-sm font-semibold">Emoji Roulette</h3><p className="text-[10px] text-muted-foreground">Random emoji energy</p></div></div><div className="mb-4 grid min-h-20 place-items-center rounded-xl bg-background text-5xl">{roulette}</div><button type="button" onClick={() => setRoulette(["🦖","👾","🍕","🦆","🧃","✨","💀","🛸","🧠","🦀","🐸","🎮","🌪️","🧌","🍉"][Math.floor(Math.random() * 15)]!)} className="w-full rounded-lg border px-4 py-2.5 text-sm font-semibold hover:bg-secondary">Spin emoji</button></section>
       <section className="rounded-2xl border bg-card p-4 shadow-sm"><div className="mb-3 flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-xl">🧠</span><div><h3 className="text-sm font-semibold">Memory Match</h3><p className="text-[10px] text-muted-foreground">Puzzle • 8 cards</p></div><button type="button" onClick={resetMemory} className="ml-auto rounded-lg border px-2 py-1 text-[10px] hover:bg-secondary">Reset</button></div><div className="grid grid-cols-4 gap-2">{memoryCards.map((card, i) => <button key={i} type="button" onClick={() => { if (memoryMatched.includes(i) || memoryRevealed.includes(i) || memoryRevealed.length >= 2) return; setMemoryRevealed(old => [...old, i]); }} aria-label={memoryMatched.includes(i) || memoryRevealed.includes(i) ? card : "Reveal card"} className={"aspect-square rounded-xl border text-xl transition hover:border-primary " + (memoryMatched.includes(i) ? "border-primary bg-primary/15" : memoryRevealed.includes(i) ? "bg-secondary" : "bg-muted")}>{memoryMatched.includes(i) || memoryRevealed.includes(i) ? card : "?"}</button>)}</div><p className="mt-3 text-[11px] text-muted-foreground">{memoryMatched.length === memoryCards.length ? "Perfect match! Reset to play again." : `${memoryMatched.length / 2} of 4 pairs found`}</p></section>
       <section className="rounded-2xl border bg-card p-4 shadow-sm"><div className="mb-3 flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-xl">🔢</span><div><h3 className="text-sm font-semibold">Number Guess</h3><p className="text-[10px] text-muted-foreground">Quick puzzle • 1–10</p></div></div><p className="mb-3 text-xs text-muted-foreground">{guessMessage}</p><form className="flex gap-2" onSubmit={event => { event.preventDefault(); checkGuess(); }}><input aria-label="Guess a number from 1 to 10" type="number" min="1" max="10" value={guess} onChange={event => setGuess(event.target.value)} className="min-w-0 flex-1 rounded-lg border bg-background px-3 py-2 text-sm" placeholder="Your guess" /><button type="submit" className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">Guess</button></form><button type="button" onClick={() => { setGuess(""); setGuessMessage("I'm thinking of a number from 1 to 10."); }} className="mt-2 text-[10px] text-muted-foreground underline">Reset</button></section>
       <section className="rounded-2xl border bg-card p-4 shadow-sm"><div className="mb-3 flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-xl">💣</span><div><h3 className="text-sm font-semibold">Mini Mines</h3><p className="text-[10px] text-muted-foreground">Logic • 20 tiles</p></div></div><p className="mb-3 text-xs text-muted-foreground">Reveal a tile. Avoid the hidden mines.</p><div className="grid grid-cols-5 gap-1.5">{Array.from({length:20},(_,i)=><button type="button" key={i} onClick={() => setRevealed(old => old.includes(i) ? old : [...old,i])} className="aspect-square rounded-lg border bg-secondary text-sm hover:border-primary" aria-label={revealed.includes(i) ? (mines.includes(i) ? "Mine" : "Safe tile") : "Hidden tile"}>{revealed.includes(i) ? (mines.includes(i) ? "💣" : "·") : "?"}</button>)}</div>{revealed.some(i => mines.includes(i)) && <button type="button" onClick={() => setRevealed([])} className="mt-3 text-xs text-primary underline">Boom! Reset board</button>}</section>
