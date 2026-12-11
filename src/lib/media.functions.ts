@@ -34,6 +34,27 @@ export const ytStream = createServerFn({ method: "POST" })
     }
   });
 
+export const ytRelated = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ id: z.string().regex(/^[\w-]{6,20}$/) }).parse(d))
+  .handler(async ({ data }) => {
+    try {
+      const { youtubeRelated } = await import("./media.server");
+      return { ok: true as const, results: await youtubeRelated(data.id) };
+    } catch (e) {
+      return failure(e, "Recommendations aren't available right now.");
+    }
+  });
+
+export const ytHome = createServerFn({ method: "POST" })
+  .handler(async () => {
+    try {
+      const { youtubeHome } = await import("./media.server");
+      return { ok: true as const, results: await youtubeHome() };
+    } catch (e) {
+      return failure(e, "Recommendations aren't available right now.");
+    }
+  });
+
 export const scSearch = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ q: z.string().trim().min(1).max(200) }).parse(d))
   .handler(async ({ data }) => {
@@ -86,5 +107,26 @@ export const scArtist = createServerFn({ method: "POST" })
       return { ok: true as const, ...(await soundcloudArtist(data.url)) };
     } catch (e) {
       return failure(e, "This artist page can't be loaded here.");
+    }
+  });
+
+export const scRelated = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ url: scUrl }).parse(d))
+  .handler(async ({ data }) => {
+    try {
+      const { soundcloudRelated } = await import("./media.server");
+      return { ok: true as const, results: await soundcloudRelated(data.url) };
+    } catch (e) {
+      return failure(e, "Recommendations aren't available right now.");
+    }
+  });
+
+export const scHome = createServerFn({ method: "POST" })
+  .handler(async () => {
+    try {
+      const { soundcloudHome } = await import("./media.server");
+      return { ok: true as const, results: await soundcloudHome() };
+    } catch (e) {
+      return failure(e, "Recommendations aren't available right now.");
     }
   });
