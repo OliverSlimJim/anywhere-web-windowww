@@ -39,8 +39,6 @@ function fmtDuration(totalSeconds: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 }
 
-// ---------------- YouTube ----------------
-
 const YT_PLAYER_UA =
   "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip";
 
@@ -77,6 +75,53 @@ export async function youtubeSearch(q: string): Promise<TrackSummary[]> {
   return out.slice(0, 24);
 }
 
+export async function youtubeRelated(id: string): Promise<TrackSummary[]> {
+  const res = await fetch("https://www.youtube.com/youtubei/v1/next?prettyPrint=false", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      context: { client: { clientName: "WEB", clientVersion: "2.20240501.00.00", hl: "en" } },
+      videoId: id,
+    }),
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!res.ok) throw new Error("related failed");
+  const data = (await res.json()) as any;
+  const out: TrackSummary[] = [];
+  const results =
+    data?.contents?.twoColumnWatchNextResults?.secondaryResults?.secondaryResults?.results ??
+    data?.contents?.singleColumnWatchNextResults?.results?.results?.contents ??
+    [];
+  const walk = (nodes: any[]) => {
+    for (const node of nodes ?? []) {
+      const cvr = node?.compactVideoRenderer || node?.videoRenderer;
+      if (cvr?.videoId) {
+        out.push({
+          id: cvr.videoId,
+          title: cvr.title?.simpleText || cvr.title?.runs?.[0]?.text || "Untitled",
+          author: cvr.shortBylineText?.runs?.[0]?.text || cvr.ownerText?.runs?.[0]?.text || "",
+          duration: cvr.lengthText?.simpleText || "",
+          thumb: `https://i.ytimg.com/vi/${cvr.videoId}/mqdefault.jpg`,
+          url: `https://www.youtube.com/watch?v=${cvr.videoId}`,
+        });
+        continue;
+      }
+      if (node?.itemSectionRenderer?.contents) walk(node.itemSectionRenderer.contents);
+      if (node?.shelfRenderer?.content?.verticalListRenderer?.items) walk(node.shelfRenderer.content.verticalListRenderer.items);
+    }
+  };
+  walk(results);
+  if (out.length === 0) return youtubeSearch("music mix");
+  const seen = new Set<string>();
+  return out.filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true))).slice(0, 18);
+}
+
+export async function youtubeHome(): Promise<TrackSummary[]> {
+  const seeds = ["new music this week", "electronic music", "live performance", "hip hop mix"];
+  const pick = seeds[Math.floor(Math.random() * seeds.length)]!;
+  return youtubeSearch(pick);
+}
+
 export async function youtubeStream(id: string) {
   const res = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
     method: "POST",
@@ -104,8 +149,6 @@ export async function youtubeStream(id: string) {
     url: best.url as string,
   };
 }
-
-// ---------------- SoundCloud ----------------
 
 let scClient: { id: string; at: number } | null = null;
 
@@ -261,4 +304,28 @@ export async function soundcloudSearchPlaylists(q: string): Promise<PlaylistSumm
       url: p.permalink_url,
       description: p.description ?? "",
     }));
+}
+
+export async function soundcloudRelated(trackUrl: string): Promise<TrackSummary[]> {
+  const track = await scGet("/resolve", { url: trackUrl });
+  if (track.kind !== "track" || !track.id) throw new Error("That link isn't a track.");
+  try {
+    const data = await scGet(`/tracks/${track.id}/related`, { limit: "18" });
+    return (data.collection ?? []).filter((t: any) => t.permalink_url).map(scSummary).slice(0, 18);
+  } catch {
+    if (track.user?.id) {
+      const data = await scGet(`/users/${track.user.id}/tracks`, { limit: "18" });
+      return (data.collection ?? [])
+        .filter((t: any) => t.permalink_url && String(t.id) !== String(track.id))
+        .map(scSummary)
+        .slice(0, 18);
+    }
+    return soundcloudSearch(track.title || track.user?.username || "electronic");
+  }
+}
+
+export async function soundcloudHome(): Promise<TrackSummary[]> {
+  const seeds = ["electronic", "techno", "ambient", "drum and bass", "house music"];
+  const pick = seeds[Math.floor(Math.random() * seeds.length)]!;
+  return soundcloudSearch(pick);
 }
