@@ -3,6 +3,8 @@ import { HOME_ENTRY } from "./proxy-url";
 // A history entry is either "about:home", a real URL, or "proxy:<url>"
 // (which forces the normal proxied page instead of the built-in players).
 export const FORCE_PREFIX = "proxy:";
+/** Load this URL in the iframe without proxying (auth / CF hard-block recovery). */
+export const DIRECT_PREFIX = "direct:";
 
 /**
  * denisonisd.org (and similar nested-proxy portals) wrap destinations in
@@ -78,55 +80,60 @@ const SC_RESERVED = new Set([
 const SC_USER_TABS = new Set(["sets", "likes", "tracks", "albums", "following", "followers", "reposts", "popular-tracks", "comments"]);
 
 export function entryUrl(entry: string): string {
-  return entry.startsWith(FORCE_PREFIX) ? entry.slice(FORCE_PREFIX.length) : entry;
+  if (entry.startsWith(FORCE_PREFIX)) return entry.slice(FORCE_PREFIX.length);
+  if (entry.startsWith(DIRECT_PREFIX)) return entry.slice(DIRECT_PREFIX.length);
+  return entry;
 }
 
 export function classify(entry: string): View {
   if (entry === HOME_ENTRY) return { kind: "home" };
   if (entry === CHROME_STORE_ENTRY) return { kind: "chrome-store" };
+  if (entry.startsWith(DIRECT_PREFIX)) {
+    return { kind: "page", url: entry.slice(DIRECT_PREFIX.length) };
+  }
   if (entry.startsWith(FORCE_PREFIX)) {
     const forced = unwrapNestedProxy(entry.slice(FORCE_PREFIX.length));
     return { kind: "page", url: forced };
   }
-  entry = unwrapNestedProxy(entry);
-  let u: URL;
-  try {
-    u = new URL(entry);
-  } catch {
-    return { kind: "home" };
-  }
-  const host = u.hostname.replace(/^(www|m|music)\./, "");
-  const segs = u.pathname.split("/").filter(Boolean);
 
-  if (host === "youtu.be" && segs[0]) return { kind: "yt-video", id: segs[0] };
-  if (host === "youtube.com" || host === "youtube-nocookie.com") {
-    const v = u.searchParams.get("v");
-    if (segs[0] === "watch" && v) return { kind: "yt-video", id: v };
-    if ((segs[0] === "shorts" || segs[0] === "embed" || segs[0] === "live") && segs[1]) {
-      return { kind: "yt-video", id: segs[1] };
+  let href = unwrapNestedProxy(entry);
+  try {
+    const u = new URL(href);
+    const host = u.hostname.replace(/^www\./, "");
+
+    if (host === "youtube.com" || host === "m.youtube.com" || host === "youtu.be") {
+      if (host === "youtu.be") {
+        const id = u.pathname.replace(/^\//, "").split("/")[0] ?? "";
+        if (id) return { kind: "yt-video", id };
+      }
+      const v = u.searchParams.get("v");
+      if (v) return { kind: "yt-video", id: v };
+      if (u.pathname.startsWith("/watch")) {
+        const id = u.searchParams.get("v") ?? "";
+        if (id) return { kind: "yt-video", id };
+      }
+      if (u.pathname.startsWith("/results")) return { kind: "yt-home", q: u.searchParams.get("search_query") ?? "" };
+      return { kind: "yt-home", q: "" };
     }
-    if (segs.length === 0 || segs[0] === "results") {
-      return { kind: "yt-home", q: u.searchParams.get("search_query") ?? "" };
+
+    if (host === "soundcloud.com") {
+      const segs = u.pathname.split("/").filter(Boolean);
+      if (!segs.length) return { kind: "sc-home", q: "" };
+      if (segs[0] === "search") return { kind: "sc-home", q: u.searchParams.get("q") ?? "" };
+      if (segs.length >= 3 && segs[1] === "sets" && !SC_RESERVED.has(segs[0] ?? "")) {
+        return { kind: "sc-playlist", url: `https://soundcloud.com/${segs[0]}/sets/${segs[2]}` };
+      }
+      if (segs.length === 2 && !SC_RESERVED.has(segs[0] ?? "") && !SC_USER_TABS.has(segs[1] ?? "")) {
+        return { kind: "sc-track", url: `https://soundcloud.com/${segs[0]}/${segs[1]}` };
+      }
+      if (segs.length >= 1 && !SC_RESERVED.has(segs[0] ?? "")) {
+        return { kind: "sc-artist", url: `https://soundcloud.com/${segs[0]}` };
+      }
     }
-    return { kind: "page", url: entry };
+  } catch {
+    /* fall through */
   }
-  if (host === "soundcloud.com") {
-    if (segs.length === 0) return { kind: "sc-home", q: "" };
-    if (segs[0] === "search") return { kind: "sc-home", q: u.searchParams.get("q") ?? "" };
-    // playlist: /user/sets/playlist-slug
-    if (segs.length >= 3 && segs[1] === "sets" && !SC_RESERVED.has(segs[0] ?? "")) {
-      return { kind: "sc-playlist", url: `https://soundcloud.com/${segs[0]}/sets/${segs[2]}` };
-    }
-    // track: /user/track-slug
-    if (segs.length === 2 && !SC_RESERVED.has(segs[0] ?? "") && !SC_USER_TABS.has(segs[1] ?? "")) {
-      return { kind: "sc-track", url: `https://soundcloud.com/${segs[0]}/${segs[1]}` };
-    }
-    // artist: /user or /user/tracks etc.
-    if (segs.length >= 1 && !SC_RESERVED.has(segs[0] ?? "")) {
-      return { kind: "sc-artist", url: `https://soundcloud.com/${segs[0]}` };
-    }
-  }
-  return { kind: "page", url: entry };
+  return { kind: "page", url: href };
 }
 
 export function displayAddress(entry: string): string {
