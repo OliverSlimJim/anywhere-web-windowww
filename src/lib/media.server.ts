@@ -10,6 +10,27 @@ export interface TrackSummary {
   url: string;
 }
 
+export interface PlaylistSummary {
+  id: string;
+  title: string;
+  author: string;
+  trackCount: number;
+  thumb: string;
+  url: string;
+  description?: string;
+}
+
+export interface ArtistSummary {
+  id: string;
+  username: string;
+  displayName: string;
+  followers: number;
+  trackCount: number;
+  avatar: string;
+  url: string;
+  description?: string;
+}
+
 function fmtDuration(totalSeconds: number): string {
   const s = Math.max(0, Math.round(totalSeconds));
   const h = Math.floor(s / 3600);
@@ -143,7 +164,6 @@ export async function soundcloudStream(trackUrl: string) {
   const track = await scGet("/resolve", { url: trackUrl });
   if (track.kind !== "track") throw new Error("That link isn't a single track.");
   const transcodings: any[] = (track.media?.transcodings ?? []).filter((t: any) => !t.snipped);
-  // Prefer a plain file; otherwise use the segmented (HLS) stream, MP3 before AAC/Opus.
   const rank = (t: any) => {
     const p = t.format?.protocol ?? "";
     const m = t.format?.mime_type ?? "";
@@ -167,4 +187,78 @@ export async function soundcloudStream(trackUrl: string) {
     }
   }
   throw new Error("This track can't be streamed here.");
+}
+
+export async function soundcloudPlaylist(playlistUrl: string) {
+  const pl = await scGet("/resolve", { url: playlistUrl });
+  if (pl.kind !== "playlist" && pl.kind !== "system-playlist") {
+    throw new Error("That link isn't a playlist.");
+  }
+  const tracks: TrackSummary[] = (pl.tracks ?? []).filter((t: any) => t && t.permalink_url).map(scSummary);
+  if (tracks.length === 0 && pl.id) {
+    try {
+      const full = await scGet(`/playlists/${pl.id}`, {});
+      for (const t of full.tracks ?? []) {
+        if (t?.permalink_url) tracks.push(scSummary(t));
+      }
+    } catch {
+      /* keep empty */
+    }
+  }
+  return {
+    id: String(pl.id),
+    title: pl.title ?? "Playlist",
+    author: pl.user?.username ?? "",
+    trackCount: pl.track_count ?? tracks.length,
+    thumb: (pl.artwork_url ?? pl.user?.avatar_url ?? "").replace("-large", "-t300x300"),
+    url: pl.permalink_url ?? playlistUrl,
+    description: pl.description ?? "",
+    tracks,
+  };
+}
+
+export async function soundcloudArtist(artistUrl: string) {
+  const user = await scGet("/resolve", { url: artistUrl });
+  if (user.kind !== "user") throw new Error("That link isn't an artist profile.");
+  const tracksData = await scGet(`/users/${user.id}/tracks`, { limit: "24" });
+  const playlistsData = await scGet(`/users/${user.id}/playlists`, { limit: "12" }).catch(() => ({ collection: [] }));
+  const tracks: TrackSummary[] = (tracksData.collection ?? []).filter((t: any) => t.permalink_url).map(scSummary);
+  const playlists: PlaylistSummary[] = (playlistsData.collection ?? [])
+    .filter((p: any) => p.permalink_url)
+    .map((p: any) => ({
+      id: String(p.id),
+      title: p.title ?? "Playlist",
+      author: p.user?.username ?? user.username ?? "",
+      trackCount: p.track_count ?? 0,
+      thumb: (p.artwork_url ?? user.avatar_url ?? "").replace("-large", "-t300x300"),
+      url: p.permalink_url,
+      description: p.description ?? "",
+    }));
+  return {
+    id: String(user.id),
+    username: user.username ?? "",
+    displayName: user.full_name || user.username || "Artist",
+    followers: user.followers_count ?? 0,
+    trackCount: user.track_count ?? tracks.length,
+    avatar: (user.avatar_url ?? "").replace("-large", "-t300x300"),
+    url: user.permalink_url ?? artistUrl,
+    description: user.description ?? "",
+    tracks,
+    playlists,
+  };
+}
+
+export async function soundcloudSearchPlaylists(q: string): Promise<PlaylistSummary[]> {
+  const data = await scGet("/search/playlists", { q, limit: "12" });
+  return (data.collection ?? [])
+    .filter((p: any) => p.permalink_url)
+    .map((p: any) => ({
+      id: String(p.id),
+      title: p.title ?? "Playlist",
+      author: p.user?.username ?? "",
+      trackCount: p.track_count ?? 0,
+      thumb: (p.artwork_url ?? p.user?.avatar_url ?? "").replace("-large", "-t300x300"),
+      url: p.permalink_url,
+      description: p.description ?? "",
+    }));
 }
