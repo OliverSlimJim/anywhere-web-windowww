@@ -19,3 +19,6 @@
     radial-gradient(circle at 0% 0%, color-mix(in oklab, var(--primary) 18%, transparent), transparent 55%),
     linear-gradient(135deg, color-mix(in oklab, var(--secondary) 90%, transparent), transparent);
 }
+.sc-player-bar {
+  box-shadow: 0 -12px 40px oklch(0 0 0 / 0.35);
+}
