@@ -1,6 +1,18 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Disc3, Loader2, Music2, Play, Search, TriangleAlert, UserRound, ListMusic } from "lucide-react";
+import {
+  Disc3,
+  Loader2,
+  Music2,
+  Pause,
+  Play,
+  Search,
+  SkipBack,
+  SkipForward,
+  TriangleAlert,
+  UserRound,
+  ListMusic,
+} from "lucide-react";
 
 import { scArtist, scPlaylist, scSearch, scSearchPlaylists, scStream, ytSearch, ytStream } from "@/lib/media.functions";
 import { toProxyUrl } from "@/lib/proxy-url";
@@ -41,14 +53,15 @@ function SearchBox({ initial, placeholder, onSearch }: { initial: string; placeh
   );
 }
 
-function Results({ items, onOpen, square }: { items: Item[]; onOpen: (url: string) => void; square?: boolean }) {
+function Results({ items, onPlay, activeId, square }: { items: Item[]; onPlay: (item: Item, list: Item[]) => void; activeId?: string; square?: boolean }) {
   return (
     <div className="grid w-full max-w-5xl grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((it) => (
-        <button key={it.id} type="button" className="result-card" onClick={() => onOpen(it.url)}>
+        <button key={it.id} type="button" className={`result-card ${activeId === it.id ? "border-primary bg-primary/10" : ""}`} onClick={() => onPlay(it, items)}>
           <div className={`relative shrink-0 overflow-hidden rounded-lg bg-muted ${square ? "h-20 w-20" : "h-20 w-36"}`}>
             {it.thumb ? <img src={proxied(it.thumb)} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Music2 className="m-auto h-full w-6 text-muted-foreground" />}
             <span className="absolute bottom-1 right-1 rounded bg-chrome/85 px-1 font-mono text-[10px] text-foreground">{it.duration}</span>
+            {activeId === it.id && (<span className="absolute inset-0 grid place-items-center bg-black/35"><Play className="h-6 w-6 text-primary" /></span>)}
           </div>
           <div className="min-w-0 py-0.5">
             <p className="line-clamp-2 text-sm font-medium text-foreground">{it.title}</p>
@@ -157,27 +170,74 @@ export function YouTubePanel({ videoId, query, onOpen, onFallback }: PanelProps 
       <SearchBox initial={q} placeholder="Search YouTube" onSearch={(s) => onOpen(`https://www.youtube.com/results?search_query=${encodeURIComponent(s)}`)} />
       {results.loading && <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />}
       {results.error && <Notice>{results.error}</Notice>}
-      <Results items={results.items} onOpen={onOpen} />
+      <Results items={results.items} onPlay={(item) => onOpen(item.url)} />
     </div>
   );
 }
 
+type StreamState = { loading: boolean; stream?: string; hls?: boolean; error?: string; meta?: Item };
+
 export function SoundCloudPanel({ trackUrl, playlistUrl, artistUrl, query, onOpen, onFallback }: PanelProps & { trackUrl?: string; playlistUrl?: string; artistUrl?: string }) {
   const search = useServerFn(scSearch);
   const searchPlaylists = useServerFn(scSearchPlaylists);
-  const stream = useServerFn(scStream);
+  const streamFn = useServerFn(scStream);
   const loadPlaylist = useServerFn(scPlaylist);
   const loadArtist = useServerFn(scArtist);
   const [q, setQ] = useState(query || "");
   const [mode, setMode] = useState<"tracks" | "playlists">("tracks");
-  const [track, setTrack] = useState<{ loading: boolean; data?: Item & { stream: string; hls?: boolean }; error?: string }>({ loading: false });
   const [playlist, setPlaylist] = useState<{ loading: boolean; data?: PlaylistItem & { tracks: Item[]; description?: string }; error?: string }>({ loading: false });
   const [artist, setArtist] = useState<{ loading: boolean; data?: { id: string; username: string; displayName: string; followers: number; trackCount: number; avatar: string; url: string; description?: string; tracks: Item[]; playlists: PlaylistItem[] }; error?: string }>({ loading: false });
   const [playlistItems, setPlaylistItems] = useState<PlaylistItem[]>([]);
   const [playlistLoading, setPlaylistLoading] = useState(false);
+  const [queue, setQueue] = useState<Item[]>([]);
+  const [queueIndex, setQueueIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [stream, setStream] = useState<StreamState>({ loading: false });
 
   useEffect(() => setQ(query || ""), [query]);
   const results = useSearch(search, q || (trackUrl || playlistUrl || artistUrl ? "" : "electronic"));
+  const current = queue[queueIndex];
+
+  const playFrom = useCallback((item: Item, list: Item[]) => {
+    const idx = Math.max(0, list.findIndex((t) => t.id === item.id || t.url === item.url));
+    setQueue(list);
+    setQueueIndex(idx === -1 ? 0 : idx);
+    setPlaying(true);
+  }, []);
+
+  useEffect(() => {
+    if (!current?.url) { setStream({ loading: false }); return; }
+    let live = true;
+    setStream({ loading: true, meta: current });
+    streamFn({ data: { url: current.url } })
+      .then((r) => {
+        if (!live) return;
+        if (r.ok) {
+          setStream({
+            loading: false,
+            stream: r.stream as string,
+            hls: !!(r as { hls?: boolean }).hls,
+            meta: {
+              id: String(r.id ?? current.id),
+              title: r.title ?? current.title,
+              author: r.author ?? current.author,
+              duration: r.duration ?? current.duration,
+              thumb: r.thumb ?? current.thumb,
+              url: r.url ?? current.url,
+            },
+          });
+        } else setStream({ loading: false, error: r.error, meta: current });
+      })
+      .catch(() => live && setStream({ loading: false, error: "This track can't be played here.", meta: current }));
+    return () => { live = false; };
+  }, [current?.url, current?.id, streamFn]);
+
+  useEffect(() => {
+    if (!trackUrl) return;
+    setQueue([{ id: trackUrl, title: "Loading…", author: "", duration: "", thumb: "", url: trackUrl }]);
+    setQueueIndex(0);
+    setPlaying(true);
+  }, [trackUrl]);
 
   useEffect(() => {
     if (!q || mode !== "playlists") return;
@@ -188,16 +248,6 @@ export function SoundCloudPanel({ trackUrl, playlistUrl, artistUrl, query, onOpe
       .catch(() => { if (live) { setPlaylistItems([]); setPlaylistLoading(false); } });
     return () => { live = false; };
   }, [q, mode, searchPlaylists]);
-
-  useEffect(() => {
-    if (!trackUrl) return;
-    let live = true;
-    setTrack({ loading: true });
-    stream({ data: { url: trackUrl } })
-      .then((r) => live && setTrack(r.ok ? { loading: false, data: r as Item & { stream: string; hls?: boolean } } : { loading: false, error: r.error }))
-      .catch(() => live && setTrack({ loading: false, error: "This track can't be played here." }));
-    return () => { live = false; };
-  }, [trackUrl, stream]);
 
   useEffect(() => {
     if (!playlistUrl) return;
@@ -219,118 +269,201 @@ export function SoundCloudPanel({ trackUrl, playlistUrl, artistUrl, query, onOpe
     return () => { live = false; };
   }, [artistUrl, loadArtist]);
 
+  const goNext = useCallback(() => {
+    setQueueIndex((i) => {
+      if (queue.length === 0) return 0;
+      const next = i + 1;
+      if (next >= queue.length) return i;
+      setPlaying(true);
+      return next;
+    });
+  }, [queue.length]);
+
+  const goPrev = useCallback(() => {
+    setQueueIndex((i) => {
+      if (queue.length === 0) return 0;
+      setPlaying(true);
+      return Math.max(0, i - 1);
+    });
+  }, [queue.length]);
+
+  const hasBar = queue.length > 0 && !!current;
+
   return (
-    <div className="home-surface flex h-full flex-col items-center gap-6 overflow-y-auto px-4 py-8">
-      {artistUrl && (
-        <div className="w-full max-w-5xl">
-          {artist.loading && <div className="flex items-center justify-center gap-2 py-10 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" /> Loading artist</div>}
-          {artist.error && (<div className="flex flex-wrap items-center gap-2"><Notice>{artist.error}</Notice><button type="button" className="quick-tile flex-row px-3 py-2" onClick={() => onFallback(artistUrl)}>Open the normal page</button></div>)}
-          {artist.data && (
-            <>
-              <div className="sc-hero flex flex-col gap-5 rounded-2xl border bg-secondary/50 p-5 sm:flex-row sm:items-end">
-                <div className="h-32 w-32 shrink-0 overflow-hidden rounded-2xl border bg-muted shadow-[0_0_30px_oklch(0.55_0.18_25/0.2)]">
-                  {artist.data.avatar ? <img src={proxied(artist.data.avatar)} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-muted-foreground"><UserRound className="h-10 w-10" /></div>}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-primary">Artist</p>
-                  <h2 className="mt-1 font-display text-2xl font-bold text-foreground sm:text-3xl">{artist.data.displayName}</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">@{artist.data.username}</p>
-                  <p className="mt-3 font-mono text-xs text-muted-foreground">{artist.data.followers.toLocaleString()} followers · {artist.data.trackCount} tracks</p>
-                  {artist.data.description && <p className="mt-3 line-clamp-3 text-xs leading-5 text-muted-foreground">{artist.data.description}</p>}
-                </div>
-              </div>
-              {artist.data.tracks.length > 0 && (<div className="mt-6"><h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground"><Disc3 className="h-4 w-4 text-primary" /> Tracks</h3><Results items={artist.data.tracks} onOpen={onOpen} square /></div>)}
-              {artist.data.playlists.length > 0 && (<div className="mt-8"><h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground"><ListMusic className="h-4 w-4 text-primary" /> Playlists</h3><PlaylistGrid items={artist.data.playlists} onOpen={onOpen} /></div>)}
-            </>
-          )}
-        </div>
-      )}
-
-      {playlistUrl && (
-        <div className="w-full max-w-5xl">
-          {playlist.loading && <div className="flex items-center justify-center gap-2 py-10 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" /> Loading playlist</div>}
-          {playlist.error && (<div className="flex flex-wrap items-center gap-2"><Notice>{playlist.error}</Notice><button type="button" className="quick-tile flex-row px-3 py-2" onClick={() => onFallback(playlistUrl)}>Open the normal page</button></div>)}
-          {playlist.data && (
-            <>
-              <div className="sc-hero flex flex-col gap-5 rounded-2xl border bg-secondary/50 p-5 sm:flex-row sm:items-end">
-                <div className="h-32 w-32 shrink-0 overflow-hidden rounded-2xl border bg-muted shadow-[0_0_30px_oklch(0.55_0.18_25/0.2)]">
-                  {playlist.data.thumb ? <img src={proxied(playlist.data.thumb)} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-muted-foreground"><ListMusic className="h-10 w-10" /></div>}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-primary">Playlist</p>
-                  <h2 className="mt-1 font-display text-2xl font-bold text-foreground sm:text-3xl">{playlist.data.title}</h2>
-                  <button type="button" className="mt-1 text-sm text-primary hover:underline" onClick={() => onOpen(`https://soundcloud.com/${playlist.data!.author}`)}>{playlist.data.author}</button>
-                  <p className="mt-3 font-mono text-xs text-muted-foreground">{playlist.data.trackCount} tracks</p>
-                  {playlist.data.description && <p className="mt-3 line-clamp-3 text-xs leading-5 text-muted-foreground">{playlist.data.description}</p>}
-                </div>
-              </div>
-              <div className="mt-6 space-y-2">
-                {playlist.data.tracks.map((t, i) => (
-                  <button key={t.id + i} type="button" className="result-card w-full" onClick={() => onOpen(t.url)}>
-                    <span className="w-6 shrink-0 text-center font-mono text-xs text-muted-foreground">{i + 1}</span>
-                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-muted">{t.thumb ? <img src={proxied(t.thumb)} alt="" className="h-full w-full object-cover" /> : <Music2 className="m-auto h-full w-4 text-muted-foreground" />}</div>
-                    <div className="min-w-0 flex-1 text-left"><p className="truncate text-sm font-medium text-foreground">{t.title}</p><p className="truncate text-xs text-muted-foreground">{t.author}</p></div>
-                    <span className="font-mono text-[10px] text-muted-foreground">{t.duration}</span>
-                  </button>
-                ))}
-                {playlist.data.tracks.length === 0 && <Notice>No streamable tracks were returned for this playlist.</Notice>}
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {trackUrl && (
-        <div className="flex w-full max-w-3xl items-center gap-5 rounded-2xl border bg-secondary/60 p-4 shadow-[0_0_30px_oklch(0.55_0.18_25/0.12)]">
-          <div className="h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-muted">
-            {track.data?.thumb ? <img src={proxied(track.data.thumb)} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-muted-foreground">{track.loading ? <Loader2 className="h-6 w-6 animate-spin" /> : <Music2 className="h-7 w-7" />}</div>}
-          </div>
-          <div className="min-w-0 flex-1">
-            {track.data && (
+    <div className="home-surface relative flex h-full flex-col">
+      <div className={`flex min-h-0 flex-1 flex-col items-center gap-6 overflow-y-auto px-4 py-8 ${hasBar ? "pb-28" : ""}`}>
+        {artistUrl && (
+          <div className="w-full max-w-5xl">
+            {artist.loading && <div className="flex items-center justify-center gap-2 py-10 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" /> Loading artist</div>}
+            {artist.error && (<div className="flex flex-wrap items-center gap-2"><Notice>{artist.error}</Notice><button type="button" className="quick-tile flex-row px-3 py-2" onClick={() => onFallback(artistUrl)}>Open the normal page</button></div>)}
+            {artist.data && (
               <>
-                <h2 className="truncate font-display text-lg font-bold text-foreground">{track.data.title}</h2>
-                <button type="button" className="mb-3 text-sm text-primary hover:underline" onClick={() => onOpen(`https://soundcloud.com/${track.data!.author}`)}>{track.data.author}</button>
-                <StreamAudio key={track.data.stream} src={proxied(track.data.stream)} hls={!!track.data.hls} />
+                <div className="sc-hero flex flex-col gap-5 rounded-2xl border bg-secondary/50 p-5 sm:flex-row sm:items-end">
+                  <div className="h-32 w-32 shrink-0 overflow-hidden rounded-2xl border bg-muted shadow-[0_0_30px_oklch(0.55_0.18_25/0.2)]">
+                    {artist.data.avatar ? <img src={proxied(artist.data.avatar)} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-muted-foreground"><UserRound className="h-10 w-10" /></div>}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-primary">Artist</p>
+                    <h2 className="mt-1 font-display text-2xl font-bold text-foreground sm:text-3xl">{artist.data.displayName}</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">@{artist.data.username}</p>
+                    <p className="mt-3 font-mono text-xs text-muted-foreground">{artist.data.followers.toLocaleString()} followers · {artist.data.trackCount} tracks</p>
+                    {artist.data.tracks.length > 0 && (
+                      <button type="button" className="mt-4 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground" onClick={() => playFrom(artist.data!.tracks[0]!, artist.data!.tracks)}>
+                        <Play className="h-3.5 w-3.5" /> Play all tracks
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {artist.data.tracks.length > 0 && (<div className="mt-6"><h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground"><Disc3 className="h-4 w-4 text-primary" /> Tracks</h3><Results items={artist.data.tracks} onPlay={playFrom} activeId={current?.id} square /></div>)}
+                {artist.data.playlists.length > 0 && (<div className="mt-8"><h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground"><ListMusic className="h-4 w-4 text-primary" /> Playlists</h3><PlaylistGrid items={artist.data.playlists} onOpen={onOpen} /></div>)}
               </>
             )}
-            {track.error && (<div className="flex flex-wrap items-center gap-2"><Notice>{track.error}</Notice><button type="button" className="quick-tile flex-row px-3 py-2" onClick={() => onFallback(trackUrl)}>Open the normal page</button></div>)}
           </div>
-        </div>
-      )}
+        )}
 
-      {!artistUrl && !playlistUrl && (
-        <>
-          <div className="flex w-full max-w-2xl flex-col items-center gap-3">
-            <SearchBox initial={q} placeholder="Search SoundCloud" onSearch={(s) => onOpen(`https://soundcloud.com/search?q=${encodeURIComponent(s)}`)} />
-            <div className="flex gap-2">
-              <button type="button" className={`rounded-full border px-3 py-1 text-xs font-medium ${mode === "tracks" ? "border-primary bg-primary/15 text-primary" : "text-muted-foreground"}`} onClick={() => setMode("tracks")}>Tracks</button>
-              <button type="button" className={`rounded-full border px-3 py-1 text-xs font-medium ${mode === "playlists" ? "border-primary bg-primary/15 text-primary" : "text-muted-foreground"}`} onClick={() => setMode("playlists")}>Playlists</button>
-            </div>
+        {playlistUrl && (
+          <div className="w-full max-w-5xl">
+            {playlist.loading && <div className="flex items-center justify-center gap-2 py-10 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" /> Loading playlist</div>}
+            {playlist.error && (<div className="flex flex-wrap items-center gap-2"><Notice>{playlist.error}</Notice><button type="button" className="quick-tile flex-row px-3 py-2" onClick={() => onFallback(playlistUrl)}>Open the normal page</button></div>)}
+            {playlist.data && (
+              <>
+                <div className="sc-hero flex flex-col gap-5 rounded-2xl border bg-secondary/50 p-5 sm:flex-row sm:items-end">
+                  <div className="h-32 w-32 shrink-0 overflow-hidden rounded-2xl border bg-muted shadow-[0_0_30px_oklch(0.55_0.18_25/0.2)]">
+                    {playlist.data.thumb ? <img src={proxied(playlist.data.thumb)} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-muted-foreground"><ListMusic className="h-10 w-10" /></div>}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-primary">Playlist</p>
+                    <h2 className="mt-1 font-display text-2xl font-bold text-foreground sm:text-3xl">{playlist.data.title}</h2>
+                    <button type="button" className="mt-1 text-sm text-primary hover:underline" onClick={() => onOpen(`https://soundcloud.com/${playlist.data!.author}`)}>{playlist.data.author}</button>
+                    <p className="mt-3 font-mono text-xs text-muted-foreground">{playlist.data.trackCount} tracks</p>
+                    {playlist.data.tracks.length > 0 && (
+                      <button type="button" className="mt-4 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground" onClick={() => playFrom(playlist.data!.tracks[0]!, playlist.data!.tracks)}>
+                        <Play className="h-3.5 w-3.5" /> Play playlist
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-6 space-y-2">
+                  {playlist.data.tracks.map((t, i) => (
+                    <button key={t.id + i} type="button" className={`result-card w-full ${current?.id === t.id ? "border-primary bg-primary/10" : ""}`} onClick={() => playFrom(t, playlist.data!.tracks)}>
+                      <span className="w-6 shrink-0 text-center font-mono text-xs text-muted-foreground">{i + 1}</span>
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-muted">{t.thumb ? <img src={proxied(t.thumb)} alt="" className="h-full w-full object-cover" /> : <Music2 className="m-auto h-full w-4 text-muted-foreground" />}</div>
+                      <div className="min-w-0 flex-1 text-left"><p className="truncate text-sm font-medium text-foreground">{t.title}</p><p className="truncate text-xs text-muted-foreground">{t.author}</p></div>
+                      <span className="font-mono text-[10px] text-muted-foreground">{t.duration}</span>
+                    </button>
+                  ))}
+                  {playlist.data.tracks.length === 0 && <Notice>No streamable tracks were returned for this playlist.</Notice>}
+                </div>
+              </>
+            )}
           </div>
-          {mode === "tracks" && (<>{results.loading && <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />}{results.error && <Notice>{results.error}</Notice>}<Results items={results.items} onOpen={onOpen} square /></>)}
-          {mode === "playlists" && (<>{playlistLoading && <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />}<PlaylistGrid items={playlistItems} onOpen={onOpen} /></>)}
-        </>
+        )}
+
+        {!artistUrl && !playlistUrl && (
+          <>
+            <div className="flex w-full max-w-2xl flex-col items-center gap-3">
+              <SearchBox initial={q} placeholder="Search SoundCloud" onSearch={(s) => onOpen(`https://soundcloud.com/search?q=${encodeURIComponent(s)}`)} />
+              <div className="flex gap-2">
+                <button type="button" className={`rounded-full border px-3 py-1 text-xs font-medium ${mode === "tracks" ? "border-primary bg-primary/15 text-primary" : "text-muted-foreground"}`} onClick={() => setMode("tracks")}>Tracks</button>
+                <button type="button" className={`rounded-full border px-3 py-1 text-xs font-medium ${mode === "playlists" ? "border-primary bg-primary/15 text-primary" : "text-muted-foreground"}`} onClick={() => setMode("playlists")}>Playlists</button>
+              </div>
+            </div>
+            {mode === "tracks" && (<>{results.loading && <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />}{results.error && <Notice>{results.error}</Notice>}<Results items={results.items} onPlay={playFrom} activeId={current?.id} square /></>)}
+            {mode === "playlists" && (<>{playlistLoading && <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />}<PlaylistGrid items={playlistItems} onOpen={onOpen} /></>)}
+          </>
+        )}
+      </div>
+
+      {hasBar && (
+        <ScPlayerBar
+          meta={stream.meta || current}
+          streamUrl={stream.stream ? proxied(stream.stream) : undefined}
+          hls={!!stream.hls}
+          loading={stream.loading}
+          error={stream.error}
+          playing={playing}
+          onPlayingChange={setPlaying}
+          canPrev={queueIndex > 0}
+          canNext={queueIndex < queue.length - 1}
+          onPrev={goPrev}
+          onNext={goNext}
+          positionLabel={`${queueIndex + 1} / ${queue.length}`}
+          onOpenArtist={() => {
+            const author = stream.meta?.author || current.author;
+            if (author) onOpen(`https://soundcloud.com/${author}`);
+          }}
+          onFallback={() => onFallback(current.url)}
+        />
       )}
     </div>
   );
 }
 
-function StreamAudio({ src, hls }: { src: string; hls: boolean }) {
-  const ref = useRef<HTMLAudioElement>(null);
+function ScPlayerBar({
+  meta, streamUrl, hls, loading, error, playing, onPlayingChange, canPrev, canNext, onPrev, onNext, positionLabel, onOpenArtist, onFallback,
+}: {
+  meta: Item; streamUrl?: string; hls: boolean; loading: boolean; error?: string; playing: boolean; onPlayingChange: (v: boolean) => void;
+  canPrev: boolean; canNext: boolean; onPrev: () => void; onNext: () => void; positionLabel: string; onOpenArtist: () => void; onFallback: () => void;
+}) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const hlsRef = useRef<{ destroy: () => void } | null>(null);
+
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (!hls || el.canPlayType("application/vnd.apple.mpegurl")) { el.src = src; return; }
-    let player: { destroy: () => void } | null = null;
+    const el = audioRef.current;
+    if (!el || !streamUrl) return;
+    hlsRef.current?.destroy();
+    hlsRef.current = null;
+    if (!hls || el.canPlayType("application/vnd.apple.mpegurl")) {
+      el.src = streamUrl;
+      if (playing) void el.play().catch(() => onPlayingChange(false));
+      return;
+    }
     let gone = false;
     import("hls.js").then(({ default: Hls }) => {
       if (gone || !Hls.isSupported()) return;
       const h = new Hls();
-      h.loadSource(src);
+      h.loadSource(streamUrl);
       h.attachMedia(el);
-      player = h;
+      hlsRef.current = h;
+      if (playing) void el.play().catch(() => onPlayingChange(false));
     });
-    return () => { gone = true; player?.destroy(); };
-  }, [src, hls]);
-  return <audio ref={ref} controls autoPlay className="w-full" />;
+    return () => { gone = true; hlsRef.current?.destroy(); hlsRef.current = null; };
+  }, [streamUrl, hls]);
+
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el || !streamUrl) return;
+    if (playing) void el.play().catch(() => onPlayingChange(false));
+    else el.pause();
+  }, [playing, streamUrl, onPlayingChange]);
+
+  return (
+    <div className="sc-player-bar absolute inset-x-0 bottom-0 z-30 border-t bg-card/95 px-3 py-2 backdrop-blur-md">
+      <audio
+        ref={audioRef}
+        className="hidden"
+        onPlay={() => onPlayingChange(true)}
+        onPause={() => onPlayingChange(false)}
+        onEnded={() => { if (canNext) onNext(); else onPlayingChange(false); }}
+      />
+      <div className="mx-auto flex w-full max-w-5xl items-center gap-3">
+        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-muted">
+          {meta.thumb ? <img src={proxied(meta.thumb)} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-muted-foreground"><Music2 className="h-5 w-5" /></div>}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-foreground">{loading ? "Loading stream…" : meta.title}</p>
+          <button type="button" className="truncate text-left text-xs text-primary hover:underline" onClick={onOpenArtist}>{meta.author || "—"}</button>
+          {error && <button type="button" className="mt-0.5 block text-[10px] text-destructive hover:underline" onClick={onFallback}>{error} · open page</button>}
+        </div>
+        <div className="flex items-center gap-1">
+          <button type="button" className="chrome-btn" disabled={!canPrev} onClick={onPrev} aria-label="Previous"><SkipBack className="h-4 w-4" /></button>
+          <button type="button" className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-40" disabled={loading || !!error || !streamUrl} onClick={() => onPlayingChange(!playing)} aria-label={playing ? "Pause" : "Play"}>
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+          </button>
+          <button type="button" className="chrome-btn" disabled={!canNext} onClick={onNext} aria-label="Next"><SkipForward className="h-4 w-4" /></button>
+        </div>
+        <span className="hidden font-mono text-[10px] text-muted-foreground sm:inline">{positionLabel}</span>
+      </div>
+    </div>
+  );
 }
