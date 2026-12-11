@@ -1,28 +1,24 @@
-// Server-side proxy handler. Fetches pages on behalf of the visitor, strips
+// Proxied fetch: forwards the visitor's request to the target site, strips
 // anything that would reveal or block the proxy, and rewrites the content so
-// every follow-up request also goes through /api/public/view/.
-import { isAllowedTarget } from "./proxy-guard";
-import { WORKER_SHIM, clientScript } from "./proxy-client-script";
-import { rewriteCss, rewriteHtml, rewriteM3u8, rewriteMpd, rewritePage, rewriteScriptFile, rewriteUrl } from "./proxy-rewrite";
-import { PROXY_PREFIX, decodeOrigin, fromProxyPath } from "./proxy-url";
+// links and assets stay inside the proxy.
 
-// ---- simple per-visitor rate limit (best effort, per server instance) ----
-// Only page loads count; a single page can pull in hundreds of files.
-const hits = new Map<string, { n: number; reset: number }>();
-const LIMIT = 240; // page loads per minute per visitor
+import { isAllowedTarget } from "./proxy-guard";
+import { fromProxyPath, PROXY_PREFIX, decodeOrigin } from "./proxy-url";
+import { rewriteCss, rewriteHtml, rewriteM3u8, rewriteMpd, rewritePage, rewriteScriptFile, rewriteUrl } from "./proxy-rewrite";
+import { WORKER_SHIM, clientScript } from "./proxy-client-script";
+
+const LIMIT = 45;
+const hits = new Map<string, { n: number; t: number }>();
 
 function limited(ip: string): boolean {
   const now = Date.now();
-  const rec = hits.get(ip);
-  if (!rec || rec.reset < now) {
-    hits.set(ip, { n: 1, reset: now + 60_000 });
-    if (hits.size > 5000) {
-      for (const [k, v] of hits) if (v.reset < now) hits.delete(k);
-    }
+  const row = hits.get(ip);
+  if (!row || now - row.t > 60_000) {
+    hits.set(ip, { n: 1, t: now });
     return false;
   }
-  rec.n += 1;
-  return rec.n > LIMIT;
+  row.n += 1;
+  return row.n > LIMIT;
 }
 
 // ---- cookies are kept per website, under prefixed names ----
@@ -61,7 +57,6 @@ export function isBlooketHost(host: string): boolean {
 /** Best-effort MIME fallback for game assets whose upstream server omits a useful type. */
 export function mimeTypeForPath(pathname: string): string | null {
   const path = pathname.toLowerCase().split("?")[0] ?? pathname.toLowerCase();
-  // Compression suffixes are transport/build details, not the underlying asset type.
   const assetPath = path.replace(/\.(?:br|gz)$/i, "");
   if (/\.(?:m?js|cjs)$/.test(assetPath)) return "text/javascript; charset=utf-8";
   if (/\.css$/.test(assetPath)) return "text/css; charset=utf-8";
@@ -78,65 +73,89 @@ export function mimeTypeForPath(pathname: string): string | null {
   if (/\.mp3$/.test(assetPath)) return "audio/mpeg";
   if (/\.ogg$/.test(assetPath)) return "audio/ogg";
   if (/\.wav$/.test(assetPath)) return "audio/wav";
-  if (/\.m4a$/.test(assetPath)) return "audio/mp4";
   if (/\.mp4$/.test(assetPath)) return "video/mp4";
   if (/\.webm$/.test(assetPath)) return "video/webm";
-  if (/\.woff2?$/.test(assetPath)) return assetPath.endsWith(".woff2") ? "font/woff2" : "font/woff";
-  if (/\.ttf$/.test(assetPath)) return "font/ttf";
-  if (/\.otf$/.test(assetPath)) return "font/otf";
-  if (/\.data$/.test(assetPath)) return "application/octet-stream";
+  if (/\.woff2?$/.test(assetPath)) return "font/woff2";
   return null;
 }
 
-/** Detect Unity WebGL runtime files that must not have JavaScript rewritten. */
 export function isUnityWebGLAsset(target: URL): boolean {
   const path = target.pathname.toLowerCase();
-  const inBuildDirectory = /(?:^|\/)build\//.test(path) || /(?:^|\/)unityweb\//.test(path);
-  if (/(?:^|\/)[^/]+\.(?:loader|framework)\.js(?:\.br|\.gz)?$/.test(path)) return true;
-  return inBuildDirectory && /\.(?:wasm|data|symbols\.json|worker\.js)(?:\.br|\.gz)?$/.test(path);
+  return /(?:^|\/)[^/]+\.(?:loader|framework)\.js(?:\.br|\.gz)?$/.test(path);
 }
 
-/** Detect Ruffle runtime assets; rewriting its loader can break WASM/Flash startup. */
 export function isRuffleRuntimeAsset(target: URL): boolean {
   const path = target.pathname.toLowerCase();
-  return /(?:^|\/)ruffle(?:[-_.][^/]*)?\.js$/.test(path) ||
-    /(?:^|\/)ruffle(?:[-_.][^/]*)?\.wasm(?:\.br|\.gz)?$/.test(path) ||
-    /(?:^|\/)ruffle(?:[-_.][^/]*)?\.worker\.js$/.test(path) ||
-    /\.swf(?:\.br|\.gz)?$/.test(path);
+  return /ruffle/i.test(path) && /\.(?:js|wasm)(?:\.br|\.gz)?$/.test(path);
 }
 
-/** Keep game runtime binaries and sensitive loaders byte-for-byte intact. */
 export function isGameRuntimeAsset(target: URL): boolean {
-  return isUnityWebGLAsset(target) || isRuffleRuntimeAsset(target) ||
-    /\.wasm(?:\.br|\.gz)?$/i.test(target.pathname);
+  return isUnityWebGLAsset(target) || isRuffleRuntimeAsset(target);
 }
 
-/** Unity pages need URL rewriting, but their inline loader code must stay intact. */
 export function isUnityWebGLPage(html: string): boolean {
   return /createUnityInstance|UnityLoader|unity-canvas|Unity WebGL Player|data-unity-webgl|\.(?:loader|framework)\.js/i.test(html);
 }
 
-/** Detect Ruffle embed markup so its runtime can be preserved during HTML rewriting. */
 export function isRufflePage(html: string): boolean {
   return /ruffle(?:\.js|\.wasm|-player)|<ruffle-player|RufflePlayer/i.test(html);
 }
 
 /** Detect Cloudflare's own challenge response so its HTML isn't altered by our page shims. */
 export function isCloudflareChallenge(headers: Headers, html: string): boolean {
-  if ((headers.get("cf-mitigated") ?? "").toLowerCase() === "challenge") return true;
-  return /<title>\s*just a moment|cf-chl-|challenge-platform\/|__cf_chl_|enable javascript and cookies to continue|checking your browser before accessing|attention required!\s*\|\s*cloudflare/i.test(html);
+  const mitigated = (headers.get("cf-mitigated") ?? "").toLowerCase();
+  if (mitigated === "challenge" || mitigated.includes("challenge")) return true;
+  if ((headers.get("server") ?? "").toLowerCase().includes("cloudflare") && /cf-chl-|challenge-platform|turnstile/i.test(html)) return true;
+  return /<title>\s*just a moment|cf-chl-|challenge-platform\/|__cf_chl_|cf-turnstile|enable javascript and cookies to continue|checking your browser before accessing|attention required!\s*\|\s*cloudflare|verify you are human/i.test(html);
+}
+
+/** Assets that must run unmodified for Cloudflare / Turnstile challenges. */
+export function isChallengeAsset(target: URL): boolean {
+  const h = target.hostname.toLowerCase();
+  const path = target.pathname.toLowerCase();
+  if (path.includes("/cdn-cgi/")) return true;
+  if (h === "challenges.cloudflare.com" || h.endsWith(".challenges.cloudflare.com")) return true;
+  if (h === "static.cloudflareinsights.com") return true;
+  if (/cf-chl|turnstile|challenge-platform|__cf_chl/i.test(path)) return true;
+  return false;
+}
+
+/** Identity providers — soft rewrite only so login forms can run inside the proxy iframe. */
+export function isAuthHost(host: string): boolean {
+  const h = host.toLowerCase();
+  const exact = new Set([
+    "accounts.google.com",
+    "login.microsoftonline.com",
+    "login.live.com",
+    "login.yahoo.com",
+    "appleid.apple.com",
+    "id.apple.com",
+    "auth.openai.com",
+    "sso.godaddy.com",
+  ]);
+  if (exact.has(h)) return true;
+  if (h.endsWith(".auth0.com") || h === "auth0.com") return true;
+  if (h.endsWith(".okta.com") || h.endsWith(".oktacdn.com")) return true;
+  if (h.endsWith(".microsoftonline.com")) return true;
+  if (h === "oauth.telegram.org") return true;
+  return false;
 }
 
 function mapSetCookie(sc: string, prefix: string, secure: boolean): string | null {
   const [pair = "", ...attrs] = sc.split(/;\s*/);
   const eq = pair.indexOf("=");
   if (eq < 1) return null;
+  const name = pair.slice(0, eq).trim();
+  const value = pair.slice(eq + 1);
+  if (!name) return null;
+  // Drop Domain= so the cookie stays on the proxy origin; Path=/ so all proxied paths share it.
   const sameSite = attrs.find((a) => /^samesite=/i.test(a));
-  let out = `${prefix}${pair.slice(0, eq)}=${pair.slice(eq + 1)}; Path=/; ${sameSite ?? "SameSite=Lax"}`;
+  let out = `${prefix}${name}=${value}; Path=/; ${sameSite ?? "SameSite=Lax"}`;
   for (const a of attrs) {
     const l = a.toLowerCase();
     if (l.startsWith("max-age=") || l.startsWith("expires=")) out += `; ${a}`;
     else if (l === "httponly") out += "; HttpOnly";
+    else if (l === "partitioned") out += "; Partitioned";
   }
   if (secure || /^samesite=none$/i.test(sameSite ?? "")) out += "; Secure";
   return out;
@@ -158,10 +177,8 @@ const COPY_HEADERS = [
   "etag",
   "last-modified",
   "expires",
-  // Some APIs deliberately return a cookie in a readable header instead of Set-Cookie.
   "x-set-cookie",
   "access-control-expose-headers",
-  // Cloudflare uses these to request browser client hints on its normal challenge retry.
   "accept-ch",
   "critical-ch",
   "cf-mitigated",
@@ -169,11 +186,9 @@ const COPY_HEADERS = [
 ];
 
 // Keep Sec-CH-UA client hints: Cloudflare matches them with the visitor's User-Agent.
-// Fetch metadata and WebSocket handshake headers still describe our proxy, not the target.
 const DROP_HEADER =
   /^(host|cookie|origin|referer|connection|keep-alive|transfer-encoding|upgrade|te|trailer|content-length|accept-encoding|priority|forwarded|cdn-loop|true-client-ip|x-real-ip|x-forwarded-.*|proxy-.*|sec-fetch-.*|sec-websocket-.*|cf-.*|user-agent)$/i;
 
-/** The real address of the proxied page that made this request, if any. */
 function realReferer(request: Request): string | null {
   const ref = request.headers.get("referer");
   if (!ref) return null;
@@ -188,7 +203,6 @@ function realReferer(request: Request): string | null {
 export async function handleProxy(request: Request): Promise<Response> {
   const url = new URL(request.url);
 
-  // Only the site's own pages may use the proxy (blocks hotlinking and direct visits).
   const site = request.headers.get("sec-fetch-site");
   if (site && site !== "same-origin" && site !== "same-site") {
     return new Response("Forbidden", { status: 403 });
@@ -216,15 +230,10 @@ export async function handleProxy(request: Request): Promise<Response> {
   if (!isAllowedTarget(target, url.host)) return errorPage("That address can't be opened.", 403);
 
   const method = request.method.toUpperCase();
-  // Pass the page's own headers along (API keys, client ids, etc.) minus
-  // anything that would reveal the visitor or this site.
   const headers = new Headers();
   for (const [name, value] of request.headers) {
     if (!DROP_HEADER.test(name)) headers.set(name, value);
   }
-  // Forward the real browser User-Agent when available. Don't invent a stale
-  // Chrome version when it's absent: that can conflict with forwarded Sec-CH-UA
-  // client hints. A server-side proxy still cannot reproduce browser network signals.
   const visitorUserAgent = request.headers.get("user-agent");
   if (visitorUserAgent) headers.set("user-agent", visitorUserAgent);
   if (!headers.has("accept")) headers.set("accept", "*/*");
@@ -285,8 +294,6 @@ export async function handleProxy(request: Request): Promise<Response> {
   const noBody = method === "HEAD" || upstream.status === 204 || upstream.status === 304;
   if (noBody) return new Response(null, { status: upstream.status, headers: out });
 
-  // Game runtime assets must not pass through generic script rewriting. Preserve
-  // Unity/Ruffle loaders and binary resources so their runtime code stays intact.
   if (isGameRuntimeAsset(target)) {
     const path = target.pathname.toLowerCase();
     if (/\.wasm(?:\.br|\.gz)?$/.test(path)) out.set("content-type", "application/wasm");
@@ -301,36 +308,33 @@ export async function handleProxy(request: Request): Promise<Response> {
     return new Response(upstream.body, { status: upstream.status, headers: out });
   }
 
+  // Cloudflare / Turnstile challenge scripts and cdn-cgi paths: no script rewriting.
+  if (isChallengeAsset(target)) {
+    return new Response(upstream.body, { status: upstream.status, headers: out });
+  }
+
   if (type.includes("text/html") || type.includes("application/xhtml")) {
     const text = await upstream.text();
 
-    // Cloudflare challenge pages need their original scripts and markup to run.
-    // Don't inject our navigation/network shim or rewrite their HTML; this can
-    // preserve a legitimate challenge flow, but cannot make a proxy pass it.
+    // Cloudflare challenge pages: rewrite asset URLs so scripts load via proxy;
+    // do NOT inject navigation shim so CF's own JS can run for the user.
     if (isCloudflareChallenge(upstream.headers, text)) {
       out.set("content-type", upstream.headers.get("content-type") ?? "text/html; charset=utf-8");
-      return new Response(text, { status: upstream.status, headers: out });
+      return new Response(rewriteHtml(text, target.href, ""), { status: upstream.status, headers: out });
     }
 
     out.set("content-type", "text/html; charset=utf-8");
-    // Brave Search is a complex SPA; rewriting its own location references can
-    // break startup. Keep URL/asset rewriting and the proxy helper, but leave
-    // its inline JavaScript unchanged.
     const cinejoy = target.hostname === "cinejoy.pk" || target.hostname.endsWith(".cinejoy.pk");
     const tubi = isTubiHost(target.hostname);
     const blooket = isBlooketHost(target.hostname);
+    const authHost = isAuthHost(target.hostname);
     const unityWebGL = isUnityWebGLPage(text);
     const rufflePage = isRufflePage(text);
     const html = target.hostname === "search.brave.com"
-      // Brave's app conflicts with the injected global navigation/network shim.
-      // Keep static URL/asset rewriting, but don't patch its runtime while testing stability.
       ? rewriteHtml(text, target.href, "")
-      // Unity loaders are sensitive to inline-script rewriting. Rewrite asset URLs
-      // and inject network routing, but leave the page's runtime source untouched.
       : (unityWebGL || rufflePage)
         ? rewriteHtml(text, target.href, clientScript(prefix))
-        // These apps are sensitive to source rewriting; keep their code intact.
-        : cinejoy || tubi || blooket
+        : cinejoy || tubi || blooket || authHost
           ? rewriteHtml(text, target.href, clientScript(prefix))
           : rewritePage(text, target.href, clientScript(prefix));
     return new Response(html, { status: upstream.status, headers: out });
@@ -342,7 +346,7 @@ export async function handleProxy(request: Request): Promise<Response> {
       headers: out,
     });
   }
-  if (/^(serviceworker|worker|sharedworker)$/.test(dest) && /javascript|ecmascript/.test(type)) {
+  if ((dest === "worker" || dest === "sharedworker" || dest === "serviceworker") && /javascript|ecmascript/.test(type)) {
     out.set("content-type", "text/javascript; charset=utf-8");
     return new Response(WORKER_SHIM + "\n" + rewriteScriptFile(await upstream.text()), {
       status: upstream.status,
@@ -350,11 +354,6 @@ export async function handleProxy(request: Request): Promise<Response> {
     });
   }
   if (dest === "script" && /javascript|ecmascript/.test(type)) {
-    // Module scripts are fetched in CORS mode too. They still need the virtual
-    // location for client-side routers; rewriteScriptFile leaves module imports
-    // and exports intact, including relative specifiers such as "./location.js".
-    // Don't transform scripts used by Brave Search: its app bundles can depend
-    // on exact browser semantics and may crash if location references change.
     const ref = realReferer(request);
     let fromBraveSearch = target.hostname === "search.brave.com";
     let fromCinejoy = target.hostname === "cinejoy.pk" || target.hostname.endsWith(".cinejoy.pk");
@@ -369,7 +368,15 @@ export async function handleProxy(request: Request): Promise<Response> {
         fromBlooket ||= isBlooketHost(refHost);
       } catch { /* ignore */ }
     }
-    if (fromBraveSearch || fromCinejoy || fromTubi || fromBlooket) {
+    let fromAuth = isAuthHost(target.hostname);
+    let fromChallenge = isChallengeAsset(target);
+    if (ref) {
+      try {
+        const refHost = new URL(ref).hostname;
+        fromAuth ||= isAuthHost(refHost);
+      } catch { /* ignore */ }
+    }
+    if (fromBraveSearch || fromCinejoy || fromTubi || fromBlooket || fromAuth || fromChallenge) {
       return new Response(upstream.body, { status: upstream.status, headers: out });
     }
     return new Response(rewriteScriptFile(await upstream.text()), {
@@ -391,9 +398,6 @@ export async function handleProxy(request: Request): Promise<Response> {
     });
   }
 
-  // Everything else (images, video, audio, scripts, fonts, JSON, WASM data) streams
-  // straight through. Do not copy Content-Length: fetch may transparently decompress
-  // an upstream response, making its original length incorrect for the returned body.
   return new Response(upstream.body, { status: upstream.status, headers: out });
 }
 
