@@ -53,6 +53,23 @@ export function isBlooketHost(host: string): boolean {
   return host === "blooket.com" || host.endsWith(".blooket.com");
 }
 
+export function isCinejoyHost(host: string): boolean {
+  return host === "cinejoy.pk" || host.endsWith(".cinejoy.pk") ||
+    host === "cinejoy.to" || host.endsWith(".cinejoy.to");
+}
+
+/** FreeMediaHeckYeah wiki — VitePress SPA; soft rewrite only. */
+export function isFmhyHost(host: string): boolean {
+  return host === "fmhy.net" || host.endsWith(".fmhy.net") ||
+    host === "fmhy.pages.dev" || host === "fmhy.xyz" || host.endsWith(".fmhy.xyz");
+}
+
+/** Sites that send X-Frame-Options: DENY / frame-ancestors none — never use direct iframe. */
+export function refusesFraming(host: string): boolean {
+  return isCinejoyHost(host) || isFmhyHost(host) ||
+    host === "nepu.io" || host.endsWith(".nepu.io");
+}
+
 export function mimeTypeForPath(pathname: string): string | null {
   const path = pathname.toLowerCase().split("?")[0] ?? pathname.toLowerCase();
   const assetPath = path.replace(/\.(?:br|gz)$/i, "");
@@ -111,6 +128,17 @@ export function isCloudflareHardBlock(status: number, headers: Headers, html: st
   if (/sorry,\s*you have been blocked|you are unable to access/i.test(html)) return true;
   if ((headers.get("cf-mitigated") ?? "").toLowerCase() === "challenge") return false;
   return /attention required!?\s*\|\s*cloudflare/i.test(html) && /been blocked/i.test(html);
+}
+
+function proxyBlockedPage(targetHref: string): string {
+  const safe = targetHref.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  return `<!doctype html><meta charset="utf-8"><title>Blocked upstream</title>
+<body style="margin:0;font-family:system-ui,sans-serif;background:#14181b;color:#e8e6df;display:grid;place-items:center;min-height:100vh">
+<div style="max-width:28rem;padding:1.5rem;text-align:center">
+<p style="font-size:1rem;font-weight:600;margin:0 0 .5rem">Upstream blocked the proxy</p>
+<p style="opacity:.75;font-size:.875rem;margin:0 0 1rem">This host refuses proxied requests and also forbids embedding (X-Frame-Options). Direct-frame cannot load it inside Deka. Try again later or another source.</p>
+<p style="opacity:.5;font-size:.75rem;word-break:break-all">${safe}</p>
+</div></body>`;
 }
 
 function directLoadHelperPage(targetHref: string): string {
@@ -294,6 +322,9 @@ export async function handleProxy(request: Request): Promise<Response> {
 
     if (isCloudflareHardBlock(upstream.status, upstream.headers, text)) {
       out.set("content-type", "text/html; charset=utf-8");
+      if (refusesFraming(target.hostname)) {
+        return new Response(proxyBlockedPage(target.href), { status: 200, headers: out });
+      }
       return new Response(directLoadHelperPage(target.href), { status: 200, headers: out });
     }
 
@@ -303,7 +334,8 @@ export async function handleProxy(request: Request): Promise<Response> {
     }
 
     out.set("content-type", "text/html; charset=utf-8");
-    const cinejoy = target.hostname === "cinejoy.pk" || target.hostname.endsWith(".cinejoy.pk");
+    const cinejoy = isCinejoyHost(target.hostname);
+    const fmhy = isFmhyHost(target.hostname);
     const tubi = isTubiHost(target.hostname);
     const blooket = isBlooketHost(target.hostname);
     const authHost = isAuthHost(target.hostname);
@@ -313,7 +345,7 @@ export async function handleProxy(request: Request): Promise<Response> {
       ? rewriteHtml(text, target.href, "")
       : (unityWebGL || rufflePage)
         ? rewriteHtml(text, target.href, clientScript(prefix))
-        : cinejoy || tubi || blooket || authHost
+        : cinejoy || fmhy || tubi || blooket || authHost
           ? rewriteHtml(text, target.href, clientScript(prefix))
           : rewritePage(text, target.href, clientScript(prefix));
     return new Response(html, { status: upstream.status, headers: out });
@@ -329,14 +361,16 @@ export async function handleProxy(request: Request): Promise<Response> {
   if (dest === "script" && /javascript|ecmascript/.test(type)) {
     const ref = realReferer(request);
     let fromBraveSearch = target.hostname === "search.brave.com";
-    let fromCinejoy = target.hostname === "cinejoy.pk" || target.hostname.endsWith(".cinejoy.pk");
+    let fromCinejoy = isCinejoyHost(target.hostname);
+    let fromFmhy = isFmhyHost(target.hostname);
     let fromTubi = isTubiHost(target.hostname);
     let fromBlooket = isBlooketHost(target.hostname);
     if (ref) {
       try {
         const refHost = new URL(ref).hostname;
         fromBraveSearch ||= refHost === "search.brave.com";
-        fromCinejoy ||= refHost === "cinejoy.pk" || refHost.endsWith(".cinejoy.pk");
+        fromCinejoy ||= isCinejoyHost(refHost);
+        fromFmhy ||= isFmhyHost(refHost);
         fromTubi ||= isTubiHost(refHost);
         fromBlooket ||= isBlooketHost(refHost);
       } catch { /* ignore */ }
@@ -349,7 +383,7 @@ export async function handleProxy(request: Request): Promise<Response> {
         fromAuth ||= isAuthHost(refHost);
       } catch { /* ignore */ }
     }
-    if (fromBraveSearch || fromCinejoy || fromTubi || fromBlooket || fromAuth || fromChallenge) {
+    if (fromBraveSearch || fromCinejoy || fromFmhy || fromTubi || fromBlooket || fromAuth || fromChallenge) {
       return new Response(upstream.body, { status: upstream.status, headers: out });
     }
     return new Response(rewriteScriptFile(await upstream.text()), { status: upstream.status, headers: out });
