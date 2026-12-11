@@ -63,7 +63,7 @@ type AppDefinition = {
 };
 
 const APPS: AppDefinition[] = [
-  { id: "browser", name: "Browser", description: "Proxied web access", icon: Globe2 },
+  { id: "browser", name: "Browser", description: "Hardened web channel", icon: Globe2 },
   { id: "notes", name: "Notes", description: "Local notes", icon: FileText },
   { id: "files", name: "Files", description: "On-device files", icon: FolderOpen },
   { id: "terminal", name: "Terminal", description: "Command interface", icon: TerminalSquare },
@@ -81,16 +81,16 @@ const APPS: AppDefinition[] = [
 ];
 
 const STATUSES = [
-  "All systems nominal",
-  "Desktop environment ready",
-  "Proxy channel available",
-  "Local storage online",
-  "Window manager active",
-  "Session integrity verified",
-  "Core services running",
+  "All systems combat-ready",
+  "Hardened desktop online",
+  "Proxy channel locked",
+  "Local storage secured",
+  "Window manager engaged",
+  "Session integrity locked",
+  "Core services armed",
   "Awaiting command",
-  "Operational",
-  "DEKA online",
+  "Full operational control",
+  "DEKA online — no compromise",
 ] as const;
 
 const INITIAL_WINDOWS: Record<AppId, DesktopWindow> = {
@@ -130,9 +130,9 @@ function BootScreen({ onDone }: { onDone: () => void }) {
     <button type="button" className="deka-boot" onClick={onDone} aria-label="Skip startup">
       <div className="deka-boot-mark"><span>D</span></div>
       <p className="font-display text-4xl font-bold tracking-tight text-foreground">DEKA <span className="text-primary">OS</span></p>
-      <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.3em] text-muted-foreground">Desktop environment online</p>
+      <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.3em] text-muted-foreground">Hardened desktop environment online</p>
       <div className="deka-boot-progress"><span /></div>
-      <p className="mt-4 font-mono text-[10px] text-muted-foreground">Initializing core services…</p>
+      <p className="mt-4 font-mono text-[10px] text-muted-foreground">Arming core services…</p>
     </button>
   );
 }
@@ -296,7 +296,7 @@ export function DekaOS() {
         >
           <span className="deka-login-mark">D</span>
           <h1 className="font-display text-2xl font-semibold">DEKA OS</h1>
-          <p className="text-xs text-muted-foreground">Sign in or continue as guest</p>
+          <p className="text-xs text-muted-foreground">Authenticate or continue as guest</p>
           <label className="deka-login-field"><span>Username</span><input value={loginUsername} onChange={(e) => setLoginUsername(e.target.value)} autoComplete="username" required /></label>
           <label className="deka-login-field"><span>Password</span><input type="password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} autoComplete="current-password" required /></label>
           {loginError && <p role="alert" className="text-xs text-destructive">{loginError}</p>}
@@ -350,9 +350,9 @@ export function DekaOS() {
           <p className="mt-5 font-display text-3xl font-semibold text-foreground">{time ? time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "--:--"}</p>
           <p className="mt-1 text-xs text-muted-foreground">{time ? time.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }) : "Loading"}</p>
           <div className="my-5 h-px bg-border/70" />
-          <p className="text-sm text-foreground">Welcome, <span className="text-primary">{sessionUsername || preferences.userName}</span></p>
-          <p className="mt-2 max-w-56 text-xs leading-5 text-muted-foreground">Local workspace with optional proxied web access.</p>
-          <div className="mt-5 flex items-center gap-2 rounded-lg border bg-card/60 px-3 py-2 text-[11px] text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-chart-4" /> Systems nominal</div>
+          <p className="text-sm text-foreground">Operator <span className="text-primary">{sessionUsername || preferences.userName}</span></p>
+          <p className="mt-2 max-w-56 text-xs leading-5 text-muted-foreground">Hardened local workspace with proxied web access.</p>
+          <div className="mt-5 flex items-center gap-2 rounded-lg border bg-card/60 px-3 py-2 text-[11px] text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-chart-4" /> Systems combat-ready</div>
           <div className="deka-status-widget" aria-live="polite">
             <span className="deka-status-dot" aria-hidden="true" />
             <div className="deka-status-copy">
