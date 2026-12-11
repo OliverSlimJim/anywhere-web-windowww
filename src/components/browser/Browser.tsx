@@ -1,3 +1,4 @@
+import "./browser-chrome.css";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft, ArrowRight, Globe, Home, Music, Play, RotateCw, Search, BookOpen, MessageCircle, Newspaper, Code2, Plus, X, Star, Bookmark as BookmarkIcon, Trash2, Puzzle, FolderOpen,
