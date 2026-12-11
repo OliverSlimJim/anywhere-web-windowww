@@ -10,7 +10,8 @@ import {
   X,
 } from "lucide-react";
 
-import { CHROME_STORE_ENTRY, FORCE_PREFIX, classify, displayAddress, entryUrl } from "@/lib/browser-routing";
+import { CHROME_STORE_ENTRY, DIRECT_PREFIX, FORCE_PREFIX, classify, displayAddress, entryUrl } from "@/lib/browser-routing";
+import { shouldLoadDirect } from "@/lib/direct-hosts";
 import { ENGINES, HOME_ENTRY, resolveInput, toProxyUrl, unwrapNestedProxy, type Engine } from "@/lib/proxy-url";
 import { YouTubePanel, SoundCloudPanel } from "./MediaPanels";
 import "./browser-chrome.css";
@@ -158,6 +159,9 @@ function BrowserTab({
 
   const current = stack[idx] ?? HOME_ENTRY;
   const view = classify(current);
+  const isDirect =
+    current.startsWith(DIRECT_PREFIX) ||
+    (view.kind === "page" && shouldLoadDirect(view.url));
 
   const openFrame = useCallback((entry: string) => {
     pending.current = true;
@@ -167,10 +171,17 @@ function BrowserTab({
   }, []);
 
   const navigate = useCallback((entry: string) => {
-    const next = [...stackRef.current.slice(0, idxRef.current + 1), entry];
+    let e = entry;
+    if (!e.startsWith(FORCE_PREFIX) && !e.startsWith(DIRECT_PREFIX)) {
+      try {
+        const raw = entryUrl(e);
+        if (/^https?:/i.test(raw) && shouldLoadDirect(raw)) e = DIRECT_PREFIX + raw;
+      } catch { /* ignore */ }
+    }
+    const next = [...stackRef.current.slice(0, idxRef.current + 1), e];
     setStack(next);
     setIdx(next.length - 1);
-    openFrame(entry);
+    openFrame(e);
   }, [openFrame]);
 
   const submit = (e: FormEvent) => {
@@ -194,13 +205,27 @@ function BrowserTab({
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin) return;
-      const d = e.data as { __px?: number; url?: string; title?: string; open?: string } | null;
+      const d = e.data as { __px?: number; url?: string; title?: string; open?: string; direct?: string } | null;
       if (!d?.__px || e.source !== frameRef.current?.contentWindow) return;
-      // Site called window.open — open another in-app tab only (never a real browser tab).
       if (typeof d.open === "string" && d.open) {
         try {
           const href = unwrapNestedProxy(d.open);
           if (/^https?:/i.test(href)) onPopup(href);
+        } catch { /* ignore */ }
+        return;
+      }
+      if (typeof d.direct === "string" && d.direct) {
+        try {
+          const href = unwrapNestedProxy(d.direct);
+          if (/^https?:/i.test(href)) {
+            const next = DIRECT_PREFIX + href;
+            const copy = [...stackRef.current];
+            copy[idxRef.current] = next;
+            setStack(copy);
+            setLoading(true);
+            setFrameKey((k) => k + 1);
+            setAddr(href);
+          }
         } catch { /* ignore */ }
         return;
       }
@@ -265,7 +290,10 @@ function BrowserTab({
     return () => window.clearInterval(id);
   }, [loading]);
 
-  const frameSrc = view.kind === "page" ? toProxyUrl(view.url) : "about:blank";
+  const frameSrc =
+    view.kind !== "page" ? "about:blank"
+    : isDirect ? view.url
+    : toProxyUrl(view.url);
 
   return (
     <div className={`flex min-h-0 flex-1 flex-col ${hidden ? "hidden" : ""}`}>
@@ -285,6 +313,12 @@ function BrowserTab({
         <button type="button" className="chrome-btn" onClick={onManage} aria-label="Bookmarks"><Bookmark className="h-4 w-4 opacity-50" /></button>
       </div>
       <div className="relative min-h-0 flex-1">
+        {view.kind === "page" && isDirect && (
+          <div className="border-b border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
+            <strong className="font-semibold">Direct frame</strong>
+            <span className="opacity-90"> — Auth / protected site: not proxied. Stays in this window (no real-browser tab). Some sites still block embedding.</span>
+          </div>
+        )}
         {loading && view.kind === "page" && (
           <div className="absolute inset-0 z-10 grid place-items-center bg-background/80 text-sm text-muted-foreground">
             <div className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />{LOADING_MESSAGES[loadMsg]}</div>
