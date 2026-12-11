@@ -14,7 +14,6 @@ export function unwrapNestedProxy(raw: string): string {
   try {
     const u = new URL(raw);
     const host = u.hostname.replace(/^www\./, "");
-    // algebra.html?url=<encoded or plain target>
     if (host.endsWith("denisonisd.org") && /\/algebra\.html$/i.test(u.pathname)) {
       const target = u.searchParams.get("url") || u.searchParams.get("u");
       if (target) {
@@ -29,7 +28,6 @@ export function unwrapNestedProxy(raw: string): string {
         }
       }
     }
-    // embed.html#<target>
     if (host.endsWith("denisonisd.org") && /\/embed\.html$/i.test(u.pathname) && u.hash.length > 1) {
       const frag = decodeURIComponent(u.hash.slice(1));
       try {
@@ -41,10 +39,8 @@ export function unwrapNestedProxy(raw: string): string {
   } catch {
     return raw;
   }
-  // One level of unwrap is enough; avoid infinite loops on weird input
   return href === raw ? raw : href;
 }
-
 
 export const CHROME_STORE_ENTRY = "about:chrome-store";
 
@@ -55,7 +51,9 @@ export type View =
   | { kind: "yt-home"; q: string }
   | { kind: "yt-video"; id: string }
   | { kind: "sc-home"; q: string }
-  | { kind: "sc-track"; url: string };
+  | { kind: "sc-track"; url: string }
+  | { kind: "sc-playlist"; url: string }
+  | { kind: "sc-artist"; url: string };
 
 const SC_RESERVED = new Set([
   "search",
@@ -72,8 +70,12 @@ const SC_RESERVED = new Set([
   "terms-of-use",
   "popular",
   "tags",
+  "signin",
+  "login",
+  "about",
+  "stations",
 ]);
-const SC_USER_TABS = new Set(["sets", "likes", "tracks", "albums", "following", "followers", "reposts", "popular-tracks"]);
+const SC_USER_TABS = new Set(["sets", "likes", "tracks", "albums", "following", "followers", "reposts", "popular-tracks", "comments"]);
 
 export function entryUrl(entry: string): string {
   return entry.startsWith(FORCE_PREFIX) ? entry.slice(FORCE_PREFIX.length) : entry;
@@ -111,8 +113,17 @@ export function classify(entry: string): View {
   if (host === "soundcloud.com") {
     if (segs.length === 0) return { kind: "sc-home", q: "" };
     if (segs[0] === "search") return { kind: "sc-home", q: u.searchParams.get("q") ?? "" };
+    // playlist: /user/sets/playlist-slug
+    if (segs.length >= 3 && segs[1] === "sets" && !SC_RESERVED.has(segs[0] ?? "")) {
+      return { kind: "sc-playlist", url: `https://soundcloud.com/${segs[0]}/sets/${segs[2]}` };
+    }
+    // track: /user/track-slug
     if (segs.length === 2 && !SC_RESERVED.has(segs[0] ?? "") && !SC_USER_TABS.has(segs[1] ?? "")) {
       return { kind: "sc-track", url: `https://soundcloud.com/${segs[0]}/${segs[1]}` };
+    }
+    // artist: /user or /user/tracks etc.
+    if (segs.length >= 1 && !SC_RESERVED.has(segs[0] ?? "")) {
+      return { kind: "sc-artist", url: `https://soundcloud.com/${segs[0]}` };
     }
   }
   return { kind: "page", url: entry };
