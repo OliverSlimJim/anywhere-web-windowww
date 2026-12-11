@@ -63,6 +63,7 @@ export function OsWindow({
       height: state.height,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
+    frameRef.current?.classList.add("os-window-dragging");
   };
 
   const move = (event: PointerEvent<HTMLElement>) => {
@@ -93,13 +94,18 @@ export function OsWindow({
   const end = (event: PointerEvent<HTMLElement>) => {
     const current = gesture.current;
     if (current?.pointerId !== event.pointerId) return;
+    frameRef.current?.classList.remove("os-window-dragging");
     if (current.kind === "drag") {
       const desktop = frameRef.current?.parentElement;
       const width = desktop?.clientWidth ?? window.innerWidth;
       const height = desktop?.clientHeight ?? window.innerHeight - 96;
-      if (state.x <= 18) onChange({ x: 8, y: 8, width: Math.max(320, width / 2 - 12), height: height - 16, maximized: false });
-      else if (state.x + state.width >= width - 18) onChange({ x: width / 2 + 4, y: 8, width: Math.max(320, width / 2 - 12), height: height - 16, maximized: false });
-      else if (state.y <= 4) onChange({ maximized: true });
+      if (state.x <= 18) {
+        onChange({ x: 8, y: 8, width: Math.max(320, width / 2 - 12), height: height - 16, maximized: false });
+      } else if (state.x + state.width >= width - 18) {
+        onChange({ x: width / 2 + 4, y: 8, width: Math.max(320, width / 2 - 12), height: height - 16, maximized: false });
+      } else if (state.y <= 4) {
+        onChange({ maximized: true });
+      }
     }
     gesture.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
@@ -115,7 +121,7 @@ export function OsWindow({
     <section
       ref={frameRef}
       aria-label={`${title} window`}
-      className={`os-window ${active ? "os-window-active" : ""}`}
+      className={`os-window ${active ? "os-window-active" : ""} ${state.maximized ? "os-window-maximized" : ""}`}
       style={style}
       onPointerDownCapture={onFocus}
     >
@@ -134,7 +140,12 @@ export function OsWindow({
           <span className="truncate text-xs font-semibold text-foreground">{title}</span>
         </div>
         <div className="ml-auto flex items-center gap-0.5">
-          <button type="button" className="os-window-button" aria-label={`Minimize ${title}`} onClick={() => onChange({ minimized: true })}>
+          <button
+            type="button"
+            className="os-window-button"
+            aria-label={`Minimize ${title}`}
+            onClick={() => onChange({ minimized: true })}
+          >
             <Minus className="h-3.5 w-3.5" />
           </button>
           <button
@@ -145,7 +156,12 @@ export function OsWindow({
           >
             {state.maximized ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           </button>
-          <button type="button" className="os-window-button os-window-close" aria-label={`Close ${title}`} onClick={onClose}>
+          <button
+            type="button"
+            className="os-window-button os-window-close"
+            aria-label={`Close ${title}`}
+            onClick={onClose}
+          >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
