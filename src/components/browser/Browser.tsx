@@ -1,1 +1,352 @@
-RESTORE_FROM_ARTIFACT
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  ArrowLeft, ArrowRight, Globe, Home, Music, Play, RotateCw, Search, BookOpen, MessageCircle, Newspaper, Code2, Plus, X, Star, Bookmark as BookmarkIcon, Trash2, Puzzle, FolderOpen,
+} from "lucide-react";
+import { CHROME_STORE_ENTRY, FORCE_PREFIX, classify, displayAddress, entryUrl } from "@/lib/browser-routing";
+import { ENGINES, HOME_ENTRY, resolveInput, toProxyUrl, unwrapNestedProxy, type Engine } from "@/lib/proxy-url";
+import { SoundCloudPanel, YouTubePanel } from "./MediaPanels";
+import { LocalGameViewer } from "./LocalGameViewer";
+
+const QUICK_LINKS = [
+  { label: "YouTube", url: "https://www.youtube.com", icon: Play },
+  { label: "SoundCloud", url: "https://soundcloud.com", icon: Music },
+  { label: "Wikipedia", url: "https://www.wikipedia.org", icon: BookOpen },
+  { label: "ChatGPT", url: "https://chatgpt.com", icon: MessageCircle },
+  { label: "News", url: "https://news.ycombinator.com", icon: Newspaper },
+  { label: "GitHub", url: "https://github.com", icon: Code2 },
+  { label: "Chrome Web Store", url: CHROME_STORE_ENTRY, icon: Puzzle },
+];
+
+const LOAD_MSGS = [
+  "Establishing secure channel…",
+  "Routing through hardened proxy…",
+  "Resolving target host…",
+  "Negotiating TLS handshake…",
+  "Clearing outbound path…",
+  "Locking session integrity…",
+  "Armoring request headers…",
+  "Channel live.",
+];
+
+type TabInfo = { id: number; entry: string };
+type Bookmark = { url: string; title: string };
+const TABS_KEY = "deka-tabs";
+const BM_KEY = "deka-bookmarks";
+const pickMsg = () => LOAD_MSGS[Math.floor(Math.random() * LOAD_MSGS.length)]!;
+
+export function Browser() {
+  const [tabs, setTabs] = useState<TabInfo[]>([{ id: 1, entry: HOME_ENTRY }]);
+  const [active, setActive] = useState(1);
+  const [titles, setTitles] = useState<Record<number, string>>({});
+  const [entries, setEntries] = useState<Record<number, string>>({});
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [ready, setReady] = useState(false);
+  const [manage, setManage] = useState(false);
+  const nextId = useRef(2);
+
+  useEffect(() => {
+    try {
+      const t = JSON.parse(localStorage.getItem(TABS_KEY) || "null") as { tabs: string[]; active: number } | null;
+      if (t?.tabs?.length) {
+        const list = t.tabs.map((entry, i) => ({ id: i + 1, entry }));
+        nextId.current = list.length + 1;
+        setTabs(list);
+        setActive(list[Math.min(t.active, list.length - 1)]?.id ?? 1);
+      }
+      setBookmarks(JSON.parse(localStorage.getItem(BM_KEY) || "[]") as Bookmark[]);
+    } catch { /* ignore */ }
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    const list = tabs.map((t) => entries[t.id] ?? t.entry);
+    localStorage.setItem(TABS_KEY, JSON.stringify({ tabs: list, active: tabs.findIndex((t) => t.id === active) }));
+  }, [tabs, entries, active, ready]);
+
+  const saveBm = (b: Bookmark[]) => {
+    setBookmarks(b);
+    localStorage.setItem(BM_KEY, JSON.stringify(b));
+  };
+  const newTab = (entry = HOME_ENTRY) => {
+    const id = nextId.current++;
+    setTabs((t) => [...t, { id, entry }]);
+    setActive(id);
+  };
+  const closeTab = (id: number) => {
+    setTabs((t) => {
+      const i = t.findIndex((x) => x.id === id);
+      const rest = t.filter((x) => x.id !== id);
+      if (!rest.length) {
+        const nid = nextId.current++;
+        setActive(nid);
+        return [{ id: nid, entry: HOME_ENTRY }];
+      }
+      if (id === active) setActive((rest[Math.max(0, i - 1)] ?? rest[0]!).id);
+      return rest;
+    });
+  };
+
+  return (
+    <div className="browser-window browser-app-window">
+      <div className="flex items-end gap-2 overflow-x-auto bg-chrome px-3 pt-2">
+        {tabs.map((t) => (
+          <div key={t.id} role="tab" aria-selected={t.id === active} onClick={() => setActive(t.id)} className={`tab-chip ml-1 cursor-pointer ${t.id === active ? "" : "opacity-60 hover:opacity-90"}`}>
+            <Globe className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span className="truncate">{titles[t.id] || "New tab"}</span>
+            <button aria-label="Close tab" className="ml-auto rounded p-0.5 hover:bg-secondary" onClick={(e) => { e.stopPropagation(); closeTab(t.id); }}>
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        ))}
+        <button aria-label="New tab" className="chrome-btn mb-1 flex-none" onClick={() => newTab()}>
+          <Plus className="h-4 w-4" />
+        </button>
+      </div>
+      {tabs.map((t) => (
+        <BrowserTab
+          key={t.id}
+          initial={t.entry}
+          hidden={t.id !== active}
+          bookmarks={bookmarks}
+          onBookmarks={saveBm}
+          onManage={() => setManage(true)}
+          onInfo={(title, entry) => {
+            setTitles((x) => (x[t.id] === title ? x : { ...x, [t.id]: title }));
+            setEntries((x) => (x[t.id] === entry ? x : { ...x, [t.id]: entry }));
+          }}
+        />
+      ))}
+      {manage && (
+        <div className="absolute inset-0 z-50 grid place-items-center bg-background/80 p-4" onClick={() => setManage(false)}>
+          <div className="w-full max-w-lg rounded-xl border bg-card p-4" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-display text-lg font-semibold text-foreground">Bookmarks</h2>
+              <button className="chrome-btn" aria-label="Close" onClick={() => setManage(false)}><X className="h-4 w-4" /></button>
+            </div>
+            {!bookmarks.length && <p className="text-sm text-muted-foreground">No bookmarks yet.</p>}
+            <ul className="max-h-[60vh] space-y-2 overflow-y-auto">
+              {bookmarks.map((b, i) => (
+                <li key={b.url + i} className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate text-sm">{b.title}</span>
+                  <button className="chrome-btn" aria-label="Open" onClick={() => { newTab(b.url); setManage(false); }}><ArrowRight className="h-4 w-4" /></button>
+                  <button className="chrome-btn" aria-label="Delete" onClick={() => saveBm(bookmarks.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BrowserTab({
+  initial, hidden, bookmarks, onBookmarks, onManage, onInfo,
+}: {
+  initial: string; hidden: boolean; bookmarks: Bookmark[]; onBookmarks: (b: Bookmark[]) => void; onManage: () => void; onInfo: (title: string, entry: string) => void;
+}) {
+  const [stack, setStack] = useState<string[]>([HOME_ENTRY]);
+  const [idx, setIdx] = useState(0);
+  const [frameSrc, setFrameSrc] = useState<string | null>(null);
+  const [frameKey, setFrameKey] = useState(0);
+  const [title, setTitle] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [msg, setMsg] = useState(pickMsg);
+  const [engine, setEngine] = useState<Engine>("brave");
+  const [addr, setAddr] = useState("");
+  const [showLocalGame, setShowLocalGame] = useState(false);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const pending = useRef(false);
+  const stackRef = useRef(stack);
+  const idxRef = useRef(idx);
+  stackRef.current = stack;
+  idxRef.current = idx;
+
+  const current = stack[idx] ?? HOME_ENTRY;
+  const view = classify(current);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("deka-engine");
+    if (saved === "brave" || saved === "bing") setEngine(saved);
+  }, []);
+  useEffect(() => { setAddr(displayAddress(current)); }, [current]);
+  useEffect(() => {
+    if (!loading) return;
+    setMsg(pickMsg());
+    const id = window.setInterval(() => setMsg(pickMsg()), 2200);
+    return () => window.clearInterval(id);
+  }, [loading, frameKey]);
+
+  const openFrame = useCallback((entry: string) => {
+    const v = classify(entry);
+    if (v.kind === "page") {
+      pending.current = true;
+      setLoading(true);
+      setTitle("");
+      setFrameSrc(toProxyUrl(v.url));
+      setFrameKey((k) => k + 1);
+    } else {
+      setFrameSrc(null);
+      setLoading(false);
+      setTitle("");
+    }
+  }, []);
+
+  const navigate = useCallback((entry: string) => {
+    const next = [...stackRef.current.slice(0, idxRef.current + 1), entry];
+    setStack(next);
+    setIdx(next.length - 1);
+    openFrame(entry);
+  }, [openFrame]);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    navigate(resolveInput(addr, engine));
+    (document.activeElement as HTMLElement | null)?.blur();
+  };
+
+  const go = (delta: number) => {
+    const next = idx + delta;
+    if (next < 0 || next >= stack.length) return;
+    setIdx(next);
+    openFrame(stack[next] ?? HOME_ENTRY);
+  };
+
+  const reload = () => {
+    if (view.kind === "page") openFrame(current);
+    else setFrameKey((k) => k + 1);
+  };
+
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin) return;
+      const d = e.data as { __px?: number; url?: string; title?: string } | null;
+      if (!d?.__px || e.source !== frameRef.current?.contentWindow) return;
+      if (typeof d.url !== "string") return;
+      const destination = unwrapNestedProxy(d.url);
+      setLoading(false);
+      let host = "";
+      try { host = new URL(destination).hostname; } catch { /* ignore */ }
+      setTitle(d.title || host);
+      const cur = stackRef.current[idxRef.current] ?? HOME_ENTRY;
+      const forced = cur.startsWith(FORCE_PREFIX);
+      const curUrl = entryUrl(cur);
+      const wrapEntry = (u: string) => (forced ? FORCE_PREFIX + u : u);
+      if (pending.current) {
+        pending.current = false;
+        if (destination !== curUrl) {
+          const copy = [...stackRef.current];
+          copy[idxRef.current] = wrapEntry(destination);
+          setStack(copy);
+        }
+        return;
+      }
+      if (destination === curUrl) return;
+      const next = [...stackRef.current.slice(0, idxRef.current + 1), destination];
+      setStack(next);
+      setIdx(next.length - 1);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  useEffect(() => {
+    if (!loading) return;
+    const id = window.setTimeout(() => setLoading(false), 20_000);
+    return () => window.clearTimeout(id);
+  }, [loading, frameKey]);
+
+  useEffect(() => {
+    if (initial !== HOME_ENTRY) navigate(initial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const tabLabel =
+    view.kind === "home" ? "New tab"
+    : view.kind === "chrome-store" ? "Chrome Web Store"
+    : view.kind === "yt-home" || view.kind === "yt-video" ? "YouTube"
+    : view.kind === "sc-home" || view.kind === "sc-track" || view.kind === "sc-playlist" || view.kind === "sc-artist" ? "SoundCloud"
+    : title || "Loading…";
+
+  useEffect(() => { onInfo(tabLabel, current); });
+
+  const curUrl = view.kind === "home" || view.kind === "chrome-store" ? "" : entryUrl(current);
+  const marked = !!curUrl && bookmarks.some((x) => x.url === curUrl);
+  const toggleMark = () => {
+    if (!curUrl) return;
+    onBookmarks(marked ? bookmarks.filter((x) => x.url !== curUrl) : [...bookmarks, { url: curUrl, title: tabLabel }]);
+  };
+
+  return (
+    <div className={hidden ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
+      <div className="browser-toolbar flex items-center gap-1 border-b bg-card px-3 py-2">
+        <button className="chrome-btn" onClick={() => go(-1)} disabled={idx === 0} aria-label="Back"><ArrowLeft className="h-4 w-4" /></button>
+        <button className="chrome-btn" onClick={() => go(1)} disabled={idx >= stack.length - 1} aria-label="Forward"><ArrowRight className="h-4 w-4" /></button>
+        <button className="chrome-btn" onClick={reload} disabled={view.kind === "home"} aria-label="Reload"><RotateCw className="h-4 w-4" /></button>
+        <button className="chrome-btn" onClick={() => navigate(HOME_ENTRY)} aria-label="Home"><Home className="h-4 w-4" /></button>
+        <form onSubmit={submit} className="address-field mx-1 flex-1">
+          <Search className="h-3.5 w-3.5 text-muted-foreground" />
+          <input value={addr} onChange={(e) => setAddr(e.target.value)} className="min-w-0 flex-1 bg-transparent outline-none" aria-label="Address" />
+        </form>
+        <button className="chrome-btn" onClick={toggleMark} disabled={!curUrl} aria-label="Bookmark">{marked ? <Star className="h-4 w-4 fill-primary text-primary" /> : <Star className="h-4 w-4" />}</button>
+        <button className="chrome-btn" onClick={onManage} aria-label="Bookmarks"><BookmarkIcon className="h-4 w-4" /></button>
+        <button className="chrome-btn" onClick={() => setShowLocalGame(true)} aria-label="Local game"><FolderOpen className="h-4 w-4" /></button>
+      </div>
+
+      <div className="relative min-h-0 flex-1 overflow-hidden bg-background">
+        {loading && (
+          <div className="loading-overlay">
+            <div className="loading-spinner" />
+            <p className="funny-msg">{msg}</p>
+          </div>
+        )}
+
+        {view.kind === "home" && (
+          <div className="home-surface browser-home flex h-full flex-col items-center justify-center gap-8 overflow-y-auto bg-background px-4 py-10">
+            <div className="browser-home-frame pointer-events-none" aria-hidden="true" />
+            <div className="text-center">
+              <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.35em] text-primary">Secure channel · Active</p>
+              <h1 className="font-display text-5xl font-bold tracking-tight text-foreground sm:text-6xl glow-text">
+                Deka<span className="text-primary"> Browser</span>
+              </h1>
+              <p className="mt-2 font-mono text-sm text-muted-foreground">Hardened access layer for DEKA OS.</p>
+            </div>
+            <form onSubmit={submit} className="address-field h-12 w-full max-w-xl flex-none font-sans text-base">
+              <Search className="h-4 w-4 text-muted-foreground" />
+              <input autoFocus name="q" value={addr} onChange={(e) => setAddr(e.target.value)} placeholder={`Search ${ENGINES[engine].label} or type a web address`} aria-label="Search" className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground" />
+            </form>
+            <div className="grid w-full max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7">
+              {QUICK_LINKS.map(({ label, url, icon: Icon }) => (
+                <button key={label} type="button" className="quick-tile" onClick={() => navigate(url)}>
+                  <Icon className="h-5 w-5 text-primary" />
+                  {label}
+                </button>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              Search with
+              <select value={engine} onChange={(e) => { setEngine(e.target.value as Engine); window.localStorage.setItem("deka-engine", e.target.value); }} className="rounded-md border bg-secondary px-2 py-1 text-foreground outline-none focus:border-primary">
+                {Object.entries(ENGINES).map(([key, { label }]) => (
+                  <option key={key} value={key}>{label}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+
+        {view.kind === "page" && frameSrc && (
+          <iframe key={frameKey} ref={frameRef} src={frameSrc} title="Web page" allow="autoplay; fullscreen; clipboard-write; encrypted-media; picture-in-picture" allowFullScreen onLoad={() => setLoading(false)} sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-presentation" className="h-full w-full border-0" />
+        )}
+
+        {view.kind === "yt-home" && <YouTubePanel query={view.q} onOpen={navigate} onFallback={(url) => navigate(FORCE_PREFIX + url)} />}
+        {view.kind === "yt-video" && <YouTubePanel videoId={view.id} query="" onOpen={navigate} onFallback={(url) => navigate(FORCE_PREFIX + url)} />}
+        {view.kind === "sc-home" && <SoundCloudPanel query={view.q} onOpen={navigate} onFallback={(url) => navigate(FORCE_PREFIX + url)} />}
+        {view.kind === "sc-track" && <SoundCloudPanel trackUrl={view.url} query="" onOpen={navigate} onFallback={(url) => navigate(FORCE_PREFIX + url)} />}
+        {view.kind === "sc-playlist" && <SoundCloudPanel playlistUrl={view.url} query="" onOpen={navigate} onFallback={(url) => navigate(FORCE_PREFIX + url)} />}
+        {view.kind === "sc-artist" && <SoundCloudPanel artistUrl={view.url} query="" onOpen={navigate} onFallback={(url) => navigate(FORCE_PREFIX + url)} />}
+      </div>
+      {showLocalGame && <LocalGameViewer onClose={() => setShowLocalGame(false)} />}
+    </div>
+  );
+}
