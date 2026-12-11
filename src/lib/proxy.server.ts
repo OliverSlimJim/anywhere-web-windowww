@@ -3,6 +3,7 @@
 // links and assets stay inside the proxy.
 
 import { isAllowedTarget } from "./proxy-guard";
+import { isAuthHost } from "./direct-hosts";
 import { fromProxyPath, PROXY_PREFIX, decodeOrigin } from "./proxy-url";
 import { rewriteCss, rewriteHtml, rewriteM3u8, rewriteMpd, rewritePage, rewriteScriptFile, rewriteUrl } from "./proxy-rewrite";
 import { WORKER_SHIM, clientScript } from "./proxy-client-script";
@@ -21,7 +22,6 @@ function limited(ip: string): boolean {
   return row.n > LIMIT;
 }
 
-// ---- cookies are kept per website, under prefixed names ----
 function rootDomain(host: string): string {
   const parts = host.split(".");
   if (parts.length <= 2) return host;
@@ -49,12 +49,10 @@ function isTubiHost(host: string): boolean {
     host === "tubi.tv" || host.endsWith(".tubi.tv");
 }
 
-/** Blooket's client bundle is sensitive to source rewriting; preserve it verbatim. */
 export function isBlooketHost(host: string): boolean {
   return host === "blooket.com" || host.endsWith(".blooket.com");
 }
 
-/** Best-effort MIME fallback for game assets whose upstream server omits a useful type. */
 export function mimeTypeForPath(pathname: string): string | null {
   const path = pathname.toLowerCase().split("?")[0] ?? pathname.toLowerCase();
   const assetPath = path.replace(/\.(?:br|gz)$/i, "");
@@ -101,7 +99,6 @@ export function isRufflePage(html: string): boolean {
   return /ruffle(?:\.js|\.wasm|-player)|<ruffle-player|RufflePlayer/i.test(html);
 }
 
-/** Detect Cloudflare's own challenge response so its HTML isn't altered by our page shims. */
 export function isCloudflareChallenge(headers: Headers, html: string): boolean {
   const mitigated = (headers.get("cf-mitigated") ?? "").toLowerCase();
   if (mitigated === "challenge" || mitigated.includes("challenge")) return true;
@@ -109,7 +106,31 @@ export function isCloudflareChallenge(headers: Headers, html: string): boolean {
   return /<title>\s*just a moment|cf-chl-|challenge-platform\/|__cf_chl_|cf-turnstile|enable javascript and cookies to continue|checking your browser before accessing|attention required!\s*\|\s*cloudflare|verify you are human/i.test(html);
 }
 
-/** Assets that must run unmodified for Cloudflare / Turnstile challenges. */
+export function isCloudflareHardBlock(status: number, headers: Headers, html: string): boolean {
+  if (status !== 403 && status !== 503) return false;
+  if (/sorry,\s*you have been blocked|you are unable to access/i.test(html)) return true;
+  if ((headers.get("cf-mitigated") ?? "").toLowerCase() === "challenge") return false;
+  return /attention required!?\s*\|\s*cloudflare/i.test(html) && /been blocked/i.test(html);
+}
+
+function directLoadHelperPage(targetHref: string): string {
+  const safe = targetHref.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  const jsUrl = JSON.stringify(targetHref);
+  return `<!doctype html><meta charset="utf-8"><title>Direct frame</title>
+<body style="margin:0;font-family:system-ui,sans-serif;background:#14181b;color:#e8e6df;display:grid;place-items:center;min-height:100vh">
+<div style="max-width:28rem;padding:1.5rem;text-align:center">
+<p style="font-size:1rem;font-weight:600;margin:0 0 .5rem">This site blocked the proxy</p>
+<p style="opacity:.75;font-size:.875rem;margin:0 0 1rem">Cloudflare refused the proxied request. Loading it directly in this frame (still inside Deka — no real-browser tab). Auth pages use the same path.</p>
+<p style="opacity:.5;font-size:.75rem;word-break:break-all">${safe}</p>
+</div>
+<script>
+try {
+  if (window.top) window.top.postMessage({ __px: 1, direct: ${jsUrl} }, location.origin);
+} catch (e) {}
+</script>
+</body>`;
+}
+
 export function isChallengeAsset(target: URL): boolean {
   const h = target.hostname.toLowerCase();
   const path = target.pathname.toLowerCase();
@@ -120,27 +141,6 @@ export function isChallengeAsset(target: URL): boolean {
   return false;
 }
 
-/** Identity providers — soft rewrite only so login forms can run inside the proxy iframe. */
-export function isAuthHost(host: string): boolean {
-  const h = host.toLowerCase();
-  const exact = new Set([
-    "accounts.google.com",
-    "login.microsoftonline.com",
-    "login.live.com",
-    "login.yahoo.com",
-    "appleid.apple.com",
-    "id.apple.com",
-    "auth.openai.com",
-    "sso.godaddy.com",
-  ]);
-  if (exact.has(h)) return true;
-  if (h.endsWith(".auth0.com") || h === "auth0.com") return true;
-  if (h.endsWith(".okta.com") || h.endsWith(".oktacdn.com")) return true;
-  if (h.endsWith(".microsoftonline.com")) return true;
-  if (h === "oauth.telegram.org") return true;
-  return false;
-}
-
 function mapSetCookie(sc: string, prefix: string, secure: boolean): string | null {
   const [pair = "", ...attrs] = sc.split(/;\s*/);
   const eq = pair.indexOf("=");
@@ -148,7 +148,6 @@ function mapSetCookie(sc: string, prefix: string, secure: boolean): string | nul
   const name = pair.slice(0, eq).trim();
   const value = pair.slice(eq + 1);
   if (!name) return null;
-  // Drop Domain= so the cookie stays on the proxy origin; Path=/ so all proxied paths share it.
   const sameSite = attrs.find((a) => /^samesite=/i.test(a));
   let out = `${prefix}${name}=${value}; Path=/; ${sameSite ?? "SameSite=Lax"}`;
   for (const a of attrs) {
@@ -170,22 +169,10 @@ function errorPage(message: string, status: number): Response {
 }
 
 const COPY_HEADERS = [
-  "content-type",
-  "content-disposition",
-  "content-range",
-  "accept-ranges",
-  "etag",
-  "last-modified",
-  "expires",
-  "x-set-cookie",
-  "access-control-expose-headers",
-  "accept-ch",
-  "critical-ch",
-  "cf-mitigated",
-  "cf-ray",
+  "content-type", "content-disposition", "content-range", "accept-ranges", "etag", "last-modified", "expires",
+  "x-set-cookie", "access-control-expose-headers", "accept-ch", "critical-ch", "cf-mitigated", "cf-ray",
 ];
 
-// Keep Sec-CH-UA client hints: Cloudflare matches them with the visitor's User-Agent.
 const DROP_HEADER =
   /^(host|cookie|origin|referer|connection|keep-alive|transfer-encoding|upgrade|te|trailer|content-length|accept-encoding|priority|forwarded|cdn-loop|true-client-ip|x-real-ip|x-forwarded-.*|proxy-.*|sec-fetch-.*|sec-websocket-.*|cf-.*|user-agent)$/i;
 
@@ -295,20 +282,9 @@ export async function handleProxy(request: Request): Promise<Response> {
   if (noBody) return new Response(null, { status: upstream.status, headers: out });
 
   if (isGameRuntimeAsset(target)) {
-    const path = target.pathname.toLowerCase();
-    if (/\.wasm(?:\.br|\.gz)?$/.test(path)) out.set("content-type", "application/wasm");
-    else if (/\.swf(?:\.br|\.gz)?$/.test(path)) out.set("content-type", "application/x-shockwave-flash");
-    else if (/\.(?:js|mjs)(?:\.br|\.gz)?$/.test(path) && !/javascript|ecmascript/.test(type)) {
-      out.set("content-type", "text/javascript; charset=utf-8");
-    } else if (/\.symbols\.json(?:\.br|\.gz)?$/.test(path) && !type.includes("json")) {
-      out.set("content-type", "application/json; charset=utf-8");
-    } else if (!upstream.headers.get("content-type")) {
-      out.set("content-type", "application/octet-stream");
-    }
     return new Response(upstream.body, { status: upstream.status, headers: out });
   }
 
-  // Cloudflare / Turnstile challenge scripts and cdn-cgi paths: no script rewriting.
   if (isChallengeAsset(target)) {
     return new Response(upstream.body, { status: upstream.status, headers: out });
   }
@@ -316,8 +292,11 @@ export async function handleProxy(request: Request): Promise<Response> {
   if (type.includes("text/html") || type.includes("application/xhtml")) {
     const text = await upstream.text();
 
-    // Cloudflare challenge pages: rewrite asset URLs so scripts load via proxy;
-    // do NOT inject navigation shim so CF's own JS can run for the user.
+    if (isCloudflareHardBlock(upstream.status, upstream.headers, text)) {
+      out.set("content-type", "text/html; charset=utf-8");
+      return new Response(directLoadHelperPage(target.href), { status: 200, headers: out });
+    }
+
     if (isCloudflareChallenge(upstream.headers, text)) {
       out.set("content-type", upstream.headers.get("content-type") ?? "text/html; charset=utf-8");
       return new Response(rewriteHtml(text, target.href, ""), { status: upstream.status, headers: out });
@@ -341,17 +320,11 @@ export async function handleProxy(request: Request): Promise<Response> {
   }
   if (type.includes("text/css")) {
     out.set("content-type", "text/css; charset=utf-8");
-    return new Response(rewriteCss(await upstream.text(), target.href), {
-      status: upstream.status,
-      headers: out,
-    });
+    return new Response(rewriteCss(await upstream.text(), target.href), { status: upstream.status, headers: out });
   }
   if ((dest === "worker" || dest === "sharedworker" || dest === "serviceworker") && /javascript|ecmascript/.test(type)) {
     out.set("content-type", "text/javascript; charset=utf-8");
-    return new Response(WORKER_SHIM + "\n" + rewriteScriptFile(await upstream.text()), {
-      status: upstream.status,
-      headers: out,
-    });
+    return new Response(WORKER_SHIM + "\n" + rewriteScriptFile(await upstream.text()), { status: upstream.status, headers: out });
   }
   if (dest === "script" && /javascript|ecmascript/.test(type)) {
     const ref = realReferer(request);
@@ -379,23 +352,14 @@ export async function handleProxy(request: Request): Promise<Response> {
     if (fromBraveSearch || fromCinejoy || fromTubi || fromBlooket || fromAuth || fromChallenge) {
       return new Response(upstream.body, { status: upstream.status, headers: out });
     }
-    return new Response(rewriteScriptFile(await upstream.text()), {
-      status: upstream.status,
-      headers: out,
-    });
+    return new Response(rewriteScriptFile(await upstream.text()), { status: upstream.status, headers: out });
   }
   if (type.includes("dash+xml") || target.pathname.toLowerCase().endsWith(".mpd")) {
     out.set("content-type", "application/dash+xml; charset=utf-8");
-    return new Response(rewriteMpd(await upstream.text(), target.href), {
-      status: upstream.status,
-      headers: out,
-    });
+    return new Response(rewriteMpd(await upstream.text(), target.href), { status: upstream.status, headers: out });
   }
   if (type.includes("mpegurl")) {
-    return new Response(rewriteM3u8(await upstream.text(), target.href), {
-      status: upstream.status,
-      headers: out,
-    });
+    return new Response(rewriteM3u8(await upstream.text(), target.href), { status: upstream.status, headers: out });
   }
 
   return new Response(upstream.body, { status: upstream.status, headers: out });
