@@ -1,60 +1,59 @@
-import "./browser-chrome.css";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  ArrowLeft, ArrowRight, Globe, Home, Music, Play, RotateCw, Search, BookOpen, MessageCircle, Newspaper, Code2, Plus, X, Star, Bookmark as BookmarkIcon, Trash2, Puzzle, FolderOpen,
+  ArrowRight,
+  Bookmark,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Plus,
+  RotateCw,
+  X,
 } from "lucide-react";
+
 import { CHROME_STORE_ENTRY, FORCE_PREFIX, classify, displayAddress, entryUrl } from "@/lib/browser-routing";
 import { ENGINES, HOME_ENTRY, resolveInput, toProxyUrl, unwrapNestedProxy, type Engine } from "@/lib/proxy-url";
-import { SoundCloudPanel, YouTubePanel } from "./MediaPanels";
-import { LocalGameViewer } from "./LocalGameViewer";
+import { YouTubePanel, SoundCloudPanel } from "./MediaPanels";
+import "./browser-chrome.css";
 
-const QUICK_LINKS = [
-  { label: "YouTube", url: "https://www.youtube.com", icon: Play },
-  { label: "SoundCloud", url: "https://soundcloud.com", icon: Music },
-  { label: "Wikipedia", url: "https://www.wikipedia.org", icon: BookOpen },
-  { label: "ChatGPT", url: "https://chatgpt.com", icon: MessageCircle },
-  { label: "News", url: "https://news.ycombinator.com", icon: Newspaper },
-  { label: "GitHub", url: "https://github.com", icon: Code2 },
-  { label: "Chrome Web Store", url: CHROME_STORE_ENTRY, icon: Puzzle },
-];
+type Bookmark = { url: string; title: string };
 
-const LOAD_MSGS = [
+const LOADING_MESSAGES = [
   "Establishing secure channel…",
   "Routing through hardened proxy…",
-  "Resolving target host…",
-  "Negotiating TLS handshake…",
-  "Clearing outbound path…",
-  "Locking session integrity…",
-  "Armoring request headers…",
-  "Channel live.",
-];
+  "Resolving remote host…",
+  "Negotiating TLS…",
+  "Fetching document…",
+  "Systems armed",
+  "Channel locked",
+] as const;
 
 type TabInfo = { id: number; entry: string };
-type Bookmark = { url: string; title: string };
+
 const TABS_KEY = "deka-tabs";
 const BM_KEY = "deka-bookmarks";
-const pickMsg = () => LOAD_MSGS[Math.floor(Math.random() * LOAD_MSGS.length)]!;
 
 export function Browser() {
   const [tabs, setTabs] = useState<TabInfo[]>([{ id: 1, entry: HOME_ENTRY }]);
   const [active, setActive] = useState(1);
-  const [titles, setTitles] = useState<Record<number, string>>({});
-  const [entries, setEntries] = useState<Record<number, string>>({});
+  const [entries, setEntries] = useState<Record<number, string>>({ 1: HOME_ENTRY });
+  const [titles, setTitles] = useState<Record<number, string>>({ 1: "New tab" });
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
-  const [ready, setReady] = useState(false);
   const [manage, setManage] = useState(false);
-  const nextId = useRef(2);
+  const [ready, setReady] = useState(false);
+  const idRef = useRef(1);
 
   useEffect(() => {
     try {
       const t = JSON.parse(localStorage.getItem(TABS_KEY) || "null") as { tabs: string[]; active: number } | null;
       if (t?.tabs?.length) {
         const list = t.tabs.map((entry, i) => ({ id: i + 1, entry }));
-        nextId.current = list.length + 1;
+        idRef.current = list.length;
         setTabs(list);
-        setActive(list[Math.min(t.active, list.length - 1)]?.id ?? 1);
+        setActive(list[Math.min(Math.max(0, t.active), list.length - 1)]!.id);
+        setEntries(Object.fromEntries(list.map((x) => [x.id, x.entry])));
       }
-      setBookmarks(JSON.parse(localStorage.getItem(BM_KEY) || "[]") as Bookmark[]);
+      const b = JSON.parse(localStorage.getItem(BM_KEY) || "null");
+      if (Array.isArray(b)) setBookmarks(b);
     } catch { /* ignore */ }
     setReady(true);
   }, []);
@@ -67,42 +66,36 @@ export function Browser() {
 
   const saveBm = (b: Bookmark[]) => {
     setBookmarks(b);
-    localStorage.setItem(BM_KEY, JSON.stringify(b));
+    try { localStorage.setItem(BM_KEY, JSON.stringify(b)); } catch { /* ignore */ }
   };
+
   const newTab = (entry = HOME_ENTRY) => {
-    const id = nextId.current++;
+    const id = ++idRef.current;
     setTabs((t) => [...t, { id, entry }]);
+    setEntries((e) => ({ ...e, [id]: entry }));
     setActive(id);
   };
   const closeTab = (id: number) => {
     setTabs((t) => {
-      const i = t.findIndex((x) => x.id === id);
-      const rest = t.filter((x) => x.id !== id);
-      if (!rest.length) {
-        const nid = nextId.current++;
-        setActive(nid);
-        return [{ id: nid, entry: HOME_ENTRY }];
-      }
-      if (id === active) setActive((rest[Math.max(0, i - 1)] ?? rest[0]!).id);
-      return rest;
+      if (t.length <= 1) return t;
+      const next = t.filter((x) => x.id !== id);
+      if (id === active) setActive(next[next.length - 1]!.id);
+      return next;
     });
   };
 
   return (
-    <div className="browser-window browser-app-window">
-      <div className="flex items-end gap-2 overflow-x-auto bg-chrome px-3 pt-2">
+    <div className="flex h-full flex-col bg-background text-foreground">
+      <div className="flex items-end gap-0.5 border-b bg-secondary/40 px-2 pt-1">
         {tabs.map((t) => (
           <div key={t.id} role="tab" aria-selected={t.id === active} onClick={() => setActive(t.id)} className={`tab-chip ml-1 cursor-pointer ${t.id === active ? "" : "opacity-60 hover:opacity-90"}`}>
-            <Globe className="h-3.5 w-3.5 shrink-0 text-primary" />
             <span className="truncate">{titles[t.id] || "New tab"}</span>
             <button aria-label="Close tab" className="ml-auto rounded p-0.5 hover:bg-secondary" onClick={(e) => { e.stopPropagation(); closeTab(t.id); }}>
               <X className="h-3 w-3" />
             </button>
           </div>
         ))}
-        <button aria-label="New tab" className="chrome-btn mb-1 flex-none" onClick={() => newTab()}>
-          <Plus className="h-4 w-4" />
-        </button>
+        <button aria-label="New tab" className="chrome-btn mb-1 flex-none" onClick={() => newTab()}><Plus className="h-4 w-4" /></button>
       </div>
       {tabs.map((t) => (
         <BrowserTab
@@ -112,6 +105,7 @@ export function Browser() {
           bookmarks={bookmarks}
           onBookmarks={saveBm}
           onManage={() => setManage(true)}
+          onPopup={(url) => newTab(url)}
           onInfo={(title, entry) => {
             setTitles((x) => (x[t.id] === title ? x : { ...x, [t.id]: title }));
             setEntries((x) => (x[t.id] === entry ? x : { ...x, [t.id]: entry }));
@@ -128,10 +122,10 @@ export function Browser() {
             {!bookmarks.length && <p className="text-sm text-muted-foreground">No bookmarks yet.</p>}
             <ul className="max-h-[60vh] space-y-2 overflow-y-auto">
               {bookmarks.map((b, i) => (
-                <li key={b.url + i} className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate text-sm">{b.title}</span>
+                <li key={i} className="flex items-center gap-2 rounded-lg border px-2 py-1.5 text-sm">
+                  <span className="min-w-0 flex-1 truncate">{b.title || b.url}</span>
                   <button className="chrome-btn" aria-label="Open" onClick={() => { newTab(b.url); setManage(false); }}><ArrowRight className="h-4 w-4" /></button>
-                  <button className="chrome-btn" aria-label="Delete" onClick={() => saveBm(bookmarks.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></button>
+                  <button className="chrome-btn" aria-label="Remove" onClick={() => saveBm(bookmarks.filter((_, j) => j !== i))}><X className="h-4 w-4" /></button>
                 </li>
               ))}
             </ul>
@@ -143,20 +137,18 @@ export function Browser() {
 }
 
 function BrowserTab({
-  initial, hidden, bookmarks, onBookmarks, onManage, onInfo,
+  initial, hidden, bookmarks, onBookmarks, onManage, onInfo, onPopup,
 }: {
-  initial: string; hidden: boolean; bookmarks: Bookmark[]; onBookmarks: (b: Bookmark[]) => void; onManage: () => void; onInfo: (title: string, entry: string) => void;
+  initial: string; hidden: boolean; bookmarks: Bookmark[]; onBookmarks: (b: Bookmark[]) => void; onManage: () => void; onInfo: (title: string, entry: string) => void; onPopup: (url: string) => void;
 }) {
-  const [stack, setStack] = useState<string[]>([HOME_ENTRY]);
+  const [stack, setStack] = useState<string[]>([initial]);
   const [idx, setIdx] = useState(0);
-  const [frameSrc, setFrameSrc] = useState<string | null>(null);
-  const [frameKey, setFrameKey] = useState(0);
-  const [title, setTitle] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [msg, setMsg] = useState(pickMsg);
-  const [engine, setEngine] = useState<Engine>("brave");
   const [addr, setAddr] = useState("");
-  const [showLocalGame, setShowLocalGame] = useState(false);
+  const [engine, setEngine] = useState<Engine>("google");
+  const [loading, setLoading] = useState(false);
+  const [loadMsg, setLoadMsg] = useState(0);
+  const [title, setTitle] = useState("");
+  const [frameKey, setFrameKey] = useState(0);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const pending = useRef(false);
   const stackRef = useRef(stack);
@@ -167,31 +159,11 @@ function BrowserTab({
   const current = stack[idx] ?? HOME_ENTRY;
   const view = classify(current);
 
-  useEffect(() => {
-    const saved = window.localStorage.getItem("deka-engine");
-    if (saved === "brave" || saved === "bing") setEngine(saved);
-  }, []);
-  useEffect(() => { setAddr(displayAddress(current)); }, [current]);
-  useEffect(() => {
-    if (!loading) return;
-    setMsg(pickMsg());
-    const id = window.setInterval(() => setMsg(pickMsg()), 2200);
-    return () => window.clearInterval(id);
-  }, [loading, frameKey]);
-
   const openFrame = useCallback((entry: string) => {
-    const v = classify(entry);
-    if (v.kind === "page") {
-      pending.current = true;
-      setLoading(true);
-      setTitle("");
-      setFrameSrc(toProxyUrl(v.url));
-      setFrameKey((k) => k + 1);
-    } else {
-      setFrameSrc(null);
-      setLoading(false);
-      setTitle("");
-    }
+    pending.current = true;
+    setLoading(true);
+    setFrameKey((k) => k + 1);
+    setAddr(displayAddress(entry));
   }, []);
 
   const navigate = useCallback((entry: string) => {
@@ -222,8 +194,16 @@ function BrowserTab({
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin) return;
-      const d = e.data as { __px?: number; url?: string; title?: string } | null;
+      const d = e.data as { __px?: number; url?: string; title?: string; open?: string } | null;
       if (!d?.__px || e.source !== frameRef.current?.contentWindow) return;
+      // Site called window.open — open another in-app tab only (never a real browser tab).
+      if (typeof d.open === "string" && d.open) {
+        try {
+          const href = unwrapNestedProxy(d.open);
+          if (/^https?:/i.test(href)) onPopup(href);
+        } catch { /* ignore */ }
+        return;
+      }
       if (typeof d.url !== "string") return;
       const destination = unwrapNestedProxy(d.url);
       setLoading(false);
@@ -250,7 +230,7 @@ function BrowserTab({
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, []);
+  }, [onPopup]);
 
   useEffect(() => {
     if (!loading) return;
@@ -279,75 +259,55 @@ function BrowserTab({
     onBookmarks(marked ? bookmarks.filter((x) => x.url !== curUrl) : [...bookmarks, { url: curUrl, title: tabLabel }]);
   };
 
+  useEffect(() => {
+    if (!loading) return;
+    const id = window.setInterval(() => setLoadMsg((m) => (m + 1) % LOADING_MESSAGES.length), 1200);
+    return () => window.clearInterval(id);
+  }, [loading]);
+
+  const frameSrc = view.kind === "page" ? toProxyUrl(view.url) : "about:blank";
+
   return (
-    <div className={hidden ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
-      <div className="browser-toolbar flex items-center gap-1 border-b bg-card px-3 py-2">
-        <button className="chrome-btn" onClick={() => go(-1)} disabled={idx === 0} aria-label="Back"><ArrowLeft className="h-4 w-4" /></button>
-        <button className="chrome-btn" onClick={() => go(1)} disabled={idx >= stack.length - 1} aria-label="Forward"><ArrowRight className="h-4 w-4" /></button>
-        <button className="chrome-btn" onClick={reload} disabled={view.kind === "home"} aria-label="Reload"><RotateCw className="h-4 w-4" /></button>
-        <button className="chrome-btn" onClick={() => navigate(HOME_ENTRY)} aria-label="Home"><Home className="h-4 w-4" /></button>
-        <form onSubmit={submit} className="address-field mx-1 flex-1">
-          <Search className="h-3.5 w-3.5 text-muted-foreground" />
-          <input value={addr} onChange={(e) => setAddr(e.target.value)} className="min-w-0 flex-1 bg-transparent outline-none" aria-label="Address" />
+    <div className={`flex min-h-0 flex-1 flex-col ${hidden ? "hidden" : ""}`}>
+      <div className="browser-toolbar flex items-center gap-1 border-b px-2 py-1.5">
+        <button type="button" className="chrome-btn" disabled={idx <= 0} onClick={() => go(-1)} aria-label="Back"><ChevronLeft className="h-4 w-4" /></button>
+        <button type="button" className="chrome-btn" disabled={idx >= stack.length - 1} onClick={() => go(1)} aria-label="Forward"><ChevronRight className="h-4 w-4" /></button>
+        <button type="button" className="chrome-btn" onClick={reload} aria-label="Reload"><RotateCw className="h-4 w-4" /></button>
+        <form onSubmit={submit} className="address-field mx-1 flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border px-3 text-sm">
+          <input value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="Search or enter address" className="min-w-0 flex-1 bg-transparent outline-none" />
         </form>
-        <button className="chrome-btn" onClick={toggleMark} disabled={!curUrl} aria-label="Bookmark">{marked ? <Star className="h-4 w-4 fill-primary text-primary" /> : <Star className="h-4 w-4" />}</button>
-        <button className="chrome-btn" onClick={onManage} aria-label="Bookmarks"><BookmarkIcon className="h-4 w-4" /></button>
-        <button className="chrome-btn" onClick={() => setShowLocalGame(true)} aria-label="Local game"><FolderOpen className="h-4 w-4" /></button>
+        <select value={engine} onChange={(e) => setEngine(e.target.value as Engine)} className="chrome-btn hidden h-9 text-xs sm:inline-flex" aria-label="Search engine">
+          {Object.keys(ENGINES).map((k) => <option key={k} value={k}>{k}</option>)}
+        </select>
+        <button type="button" className="chrome-btn" onClick={toggleMark} aria-label="Bookmark" disabled={!curUrl}>
+          <Bookmark className={`h-4 w-4 ${marked ? "fill-primary text-primary" : ""}`} />
+        </button>
+        <button type="button" className="chrome-btn" onClick={onManage} aria-label="Bookmarks"><Bookmark className="h-4 w-4 opacity-50" /></button>
       </div>
-
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-background">
-        {loading && (
-          <div className="loading-overlay">
-            <div className="loading-spinner" />
-            <p className="funny-msg">{msg}</p>
+      <div className="relative min-h-0 flex-1">
+        {loading && view.kind === "page" && (
+          <div className="absolute inset-0 z-10 grid place-items-center bg-background/80 text-sm text-muted-foreground">
+            <div className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />{LOADING_MESSAGES[loadMsg]}</div>
           </div>
         )}
-
         {view.kind === "home" && (
-          <div className="home-surface browser-home flex h-full flex-col items-center justify-center gap-8 overflow-y-auto bg-background px-4 py-10">
-            <div className="browser-home-frame pointer-events-none" aria-hidden="true" />
-            <div className="text-center">
-              <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.35em] text-primary">Secure channel · Active</p>
-              <h1 className="font-display text-5xl font-bold tracking-tight text-foreground sm:text-6xl glow-text">
-                Deka<span className="text-primary"> Browser</span>
-              </h1>
-              <p className="mt-2 font-mono text-sm text-muted-foreground">Hardened access layer for DEKA OS.</p>
-            </div>
-            <form onSubmit={submit} className="address-field h-12 w-full max-w-xl flex-none font-sans text-base">
-              <Search className="h-4 w-4 text-muted-foreground" />
-              <input autoFocus name="q" value={addr} onChange={(e) => setAddr(e.target.value)} placeholder={`Search ${ENGINES[engine].label} or type a web address`} aria-label="Search" className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground" />
-            </form>
-            <div className="grid w-full max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7">
-              {QUICK_LINKS.map(({ label, url, icon: Icon }) => (
-                <button key={label} type="button" className="quick-tile" onClick={() => navigate(url)}>
-                  <Icon className="h-5 w-5 text-primary" />
-                  {label}
-                </button>
-              ))}
-            </div>
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              Search with
-              <select value={engine} onChange={(e) => { setEngine(e.target.value as Engine); window.localStorage.setItem("deka-engine", e.target.value); }} className="rounded-md border bg-secondary px-2 py-1 text-foreground outline-none focus:border-primary">
-                {Object.entries(ENGINES).map(([key, { label }]) => (
-                  <option key={key} value={key}>{label}</option>
-                ))}
-              </select>
-            </label>
+          <div className="browser-home home-surface flex h-full flex-col items-center justify-center gap-6 p-6">
+            <div className="browser-home-frame" aria-hidden="true" />
+            <p className="font-display text-3xl font-bold tracking-tight">DEKA <span className="text-primary">Browser</span></p>
+            <p className="text-xs uppercase tracking-[0.25em] text-muted-foreground">Hardened channel online</p>
           </div>
         )}
-
-        {view.kind === "page" && frameSrc && (
-          <iframe key={frameKey} ref={frameRef} src={frameSrc} title="Web page" allow="autoplay; fullscreen; clipboard-write; encrypted-media; picture-in-picture" allowFullScreen onLoad={() => setLoading(false)} sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-presentation" className="h-full w-full border-0" />
-        )}
-
+        {view.kind === "chrome-store" && <div className="grid h-full place-items-center text-sm text-muted-foreground">Chrome Web Store panel</div>}
         {view.kind === "yt-home" && <YouTubePanel query={view.q} onOpen={navigate} onFallback={(url) => navigate(FORCE_PREFIX + url)} />}
         {view.kind === "yt-video" && <YouTubePanel videoId={view.id} query="" onOpen={navigate} onFallback={(url) => navigate(FORCE_PREFIX + url)} />}
         {view.kind === "sc-home" && <SoundCloudPanel query={view.q} onOpen={navigate} onFallback={(url) => navigate(FORCE_PREFIX + url)} />}
         {view.kind === "sc-track" && <SoundCloudPanel trackUrl={view.url} query="" onOpen={navigate} onFallback={(url) => navigate(FORCE_PREFIX + url)} />}
         {view.kind === "sc-playlist" && <SoundCloudPanel playlistUrl={view.url} query="" onOpen={navigate} onFallback={(url) => navigate(FORCE_PREFIX + url)} />}
         {view.kind === "sc-artist" && <SoundCloudPanel artistUrl={view.url} query="" onOpen={navigate} onFallback={(url) => navigate(FORCE_PREFIX + url)} />}
+        {view.kind === "page" && (
+          <iframe key={frameKey} ref={frameRef} src={frameSrc} title="Web page" allow="autoplay; fullscreen; clipboard-write; encrypted-media; picture-in-picture" allowFullScreen onLoad={() => setLoading(false)} sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-presentation" className="h-full w-full border-0" />
+        )}
       </div>
-      {showLocalGame && <LocalGameViewer onClose={() => setShowLocalGame(false)} />}
     </div>
   );
 }
